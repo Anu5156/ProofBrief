@@ -11,6 +11,8 @@ import { PasteScreen } from "./PasteScreen";
 import { ReviewScreen, type Kept } from "./ReviewScreen";
 import { Dashboard } from "./Dashboard";
 import * as box from "@/lib/workspace";
+import { expired, keepDays } from "@/lib/consent";
+import { known, leaveTeam } from "@/lib/team-client";
 import { closeShare, type Share } from "@/lib/share";
 import type { TypeList } from "./Fields";
 import { Templates } from "./Templates";
@@ -73,6 +75,8 @@ export function App() {
   // Only the user's own things are kept, and only in this browser.
   useEffect(() => {
     try { setMine(readStore(localStorage.getItem(KEY))); } catch { /* The browser doesn't allow it. The built-in types still work. */ }
+    // The user's own limit on how long projects are kept.
+    for (const p of expired(readAll(), keepDays())) remove(p.id);
     show();
     // Another tab may change the list.
     const other = () => setProjects(readAll());
@@ -82,7 +86,7 @@ export function App() {
       window.removeEventListener("popstate", show);
       window.removeEventListener("storage", other);
     };
-  }, [show]);
+  }, [show]); // eslint-disable-line react-hooks/exhaustive-deps
   const keep = (next: Store) => {
     setMine(next);
     try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* They last until the page is closed. */ }
@@ -132,6 +136,15 @@ export function App() {
           onNew={() => go("new")}
           onArchive={(id, on) => change(() => box.setArchived(localStorage, id, on))}
           onDelete={remove}
+          onTeam={() => { window.location.href = "/team"; }}
+          onEverything={async () => {
+            await Promise.allSettled(known().map((t) => leaveTeam(t.id)));
+            for (const p of readAll()) remove(p.id);
+            try {
+              for (const key of Object.keys(localStorage)) if (key.startsWith("proofbrief.")) localStorage.removeItem(key);
+            } catch { /* The browser doesn't allow it. */ }
+            window.location.replace("/");
+          }}
         />
       )}
       {page?.name === "project" && (

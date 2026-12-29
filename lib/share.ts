@@ -19,7 +19,7 @@ export type Share = {
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Only what the client should see: no risks, no private notes, no history. */
-export function snapshotOf(input: BriefInput, delivery: Delivery, decisions: Decision[], from: string): Snapshot {
+export function snapshotOf(input: BriefInput, delivery: Delivery, decisions: Decision[], from: string, notes: string[] = []): Snapshot {
   const live = input.points.filter((p) => !p.removed);
   return {
     title: cut(input.title, 200),
@@ -35,6 +35,7 @@ export function snapshotOf(input: BriefInput, delivery: Delivery, decisions: Dec
     deliverables: input.deliverables.filter((d) => d.label.trim() && agreed(d)).slice(0, 100).map((d) => ({
       id: d.id, name: cut(d.label.trim(), 400), done: d.done || delivery.units.some((u) => u.deliverable?.id === d.id && u.progress === "Done"),
     })),
+    notes: notes.filter((n) => n.trim()).slice(0, 50).map((n) => cut(n.trim(), 2000)),
     approvals: decisions.filter((d) => d.status === "awaiting").slice(0, 60).map((d) => ({ id: d.id, title: cut(d.title, 200), detail: cut(d.detail, 1000) })),
   };
 }

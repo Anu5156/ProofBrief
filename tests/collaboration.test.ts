@@ -121,7 +121,7 @@ describe("documents", () => {
 
 const snapshot: Snapshot = {
   title: "Site", from: "Anu", sections: [], questions: [{ id: "budget", text: "What is the budget?" }],
-  requirements: [{ id: "pages", name: "Pages", value: "5", proposed: false }], deliverables: [{ id: "d1", name: "Home page", done: false }], approvals: [{ id: "DEC-001", title: "Colour", detail: "" }],
+  requirements: [{ id: "pages", name: "Pages", value: "5", proposed: false }], deliverables: [{ id: "d1", name: "Home page", done: false }], approvals: [{ id: "DEC-001", title: "Colour", detail: "" }], notes: [],
 };
 const reply = answerSchema.parse({ name: "Meera", answers: { budget: "₹20,000" }, requirements: { pages: { verdict: "correct", text: "7" } }, approvals: { "DEC-001": { verdict: "approve", text: "" } }, change: "Add a blog" });
 

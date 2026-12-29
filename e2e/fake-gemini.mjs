@@ -21,7 +21,14 @@ createServer((req, res) => {
   req.on("data", (d) => (body += d));
   req.on("end", () => {
     if (req.url === "/ready") return res.end("ok");
-    const text = JSON.parse(body).contents[0].parts[0].text;
+    const sent = JSON.parse(body);
+    const text = sent.contents[0].parts[0].text;
+    if (sent.systemInstruction.parts[0].text.startsWith("TRANSLATE.")) {
+      // Keeps every held-back mark, so the app's own check passes.
+      const lines = JSON.parse(text).lines.map((line) => `अनुवाद ${line}`);
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ lines }) }] } }] }));
+    }
     if (text.includes("AI-DOWN")) return res.writeHead(503).end("{}");
     if (text.includes("AI-BROKEN")) return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: "{not json" }] } }] }));
     if (text.includes("AI-CUT")) {

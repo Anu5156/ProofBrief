@@ -1,3 +1,4 @@
+import { aiAllowed } from "./consent";
 import { resolveLanguage } from "./language";
 import { forRequest, type Template } from "./template";
 import { detectTemplate } from "./template-data";
@@ -24,7 +25,7 @@ const TIMEOUT_MS = 45_000;
 
 /** Sends the project's messages to the server. Throws an Error with a message for the user. */
 export async function analyze(project: Project, asked: Asked = []): Promise<Analysis> {
-  const request = toRequest(project, asked);
+  const request = { ...toRequest(project, asked), ai: aiAllowed() };
   let response: Response;
   try {
     response = await fetch("/api/analyze", {

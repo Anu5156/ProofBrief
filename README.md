@@ -119,6 +119,49 @@ dependencies, acceptance criteria and warning signs. You can change every type, 
 
 It reads English best. It also knows common phrases in Hindi and Kannada, and can write its questions in all three.
 
+## Teams, languages and privacy
+
+### Team workspaces
+
+Open **Team**, make a workspace and send teammates a private invite link. There are no passwords. From a project's **Team** tab, share its requirements, deliverables and open questions to the board.
+
+| Role | Can do |
+|---|---|
+| Owner | Everything, including roles, removing people and deleting the workspace |
+| Manager | Share projects, assign work, add tasks, invite members and viewers, mark notes for the client |
+| Member | Change the status of their own work, write comments and internal notes |
+| Viewer | Read only |
+
+Every change is checked on the server and written to the audit history (the latest 2,000 entries). Comments and notes are internal. Only a note that an owner or manager marks for the client goes into the next review link, after the project's Team tab has been opened. The board is shared; editing the brief itself is not, so each project stays in its owner's browser.
+
+The invite link works once, for 7 days. Sign-in is a cookie that page scripts can't read, and lasts 14 days. The owner gets a recovery key, shown once.
+
+### Languages
+
+English, Hindi, Kannada and mixed messages are read. Quotes stay exactly as the client wrote them, and the **Language** tab checks every one against its message. Questions use the client's language, or the one you choose.
+
+The finished brief can be translated. Headings come from our own list. Tool names, numbers, amounts and quotes are held back from the translator; a line that loses one is left as written. It is machine translation, so ask a reader of that language to check it.
+
+### Security and privacy
+
+- The Gemini key stays on the server.
+- Nothing goes to Gemini until you tick the box. Without it, only our own rules run.
+- Before sending, phone numbers, email addresses, UPI, PAN, ID and card numbers, keys and passwords are replaced with placeholders. **Names and postal addresses are not.**
+- Pasted messages are treated as material, never as instructions, and text that looks like an instruction is flagged.
+- Requests are validated, limited in size and rate, and refused if they come from another site. Security headers include a Content Security Policy.
+- Errors are logged by place and kind only, not with message text.
+- **Privacy** on the projects screen sets how long projects are kept, and deletes all your data.
+- A person must approve: the AI can't approve a decision, accept a client reply or confirm a point on its own.
+
+### How the AI processes data
+
+| When | What is sent to Google's Gemini API | What is not sent |
+|---|---|---|
+| Checking a request | The message text with the items above hidden, the project type and the questions asked earlier | Project title, notes, decisions, risks, team data |
+| Translating a brief | The brief's lines with the items above, tool names, numbers and quotes held back | Original messages as a whole |
+
+The app keeps no copy of either on its server. Google's own terms decide what Google keeps; on the free plan it may use the text to improve its products.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or newer.
@@ -138,9 +181,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 647 tests of the rules
+npm test                          # 697 tests of the rules, teams, privacy and languages
 npx playwright install chromium   # the first time only
-npm run e2e                       # 112 browser tests, laptop and phone
+npm run e2e                       # 122 browser tests, laptop and phone
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -163,13 +206,18 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 | Frontend | Next.js 16, React 19, TypeScript, plain CSS |
 | Backend | Next.js routes for the AI check and the review links, with every input checked by Zod |
 | AI | Google Gemini, with our own rules as a fallback |
-| Database | None. Projects are saved in your browser (`localStorage`). Review links are small files on the server, in `.data/` |
+| Database | None. Projects are saved in your browser (`localStorage`). Review links and team workspaces are small files on the server, in `.data/` |
 | Tests | Vitest and Playwright |
 
 ## Known limits
 
 - It proves that the client **wrote** something, not that we understood it. The user has the final say.
 - Our own rules know common phrases only. Without Gemini, unusual wording is missed.
+- Team workspaces, like review links, need a server with a disk that lasts and one running copy of the app. Use https, so the sign-in cookie is protected.
+- Anyone holding an unused invite link can join with it, so send it privately.
+- Rate limits count by the address a proxy reports, and reset when the app restarts.
+- Stored files on the server are not encrypted.
+- Hiding personal details uses patterns, so it can miss some.
 - Hindi and Kannada lines were drafted with AI, and a fluent speaker still has to check them.
 - Projects live in one browser. They don't move to another device, clearing browser data removes them, and they aren't encrypted. Download the brief to keep a copy.
 - The client has no login. The name on a reply isn't verified, so check it came from them before you accept it.

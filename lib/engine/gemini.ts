@@ -3,6 +3,7 @@ import { CATEGORIES } from "../project";
 import type { AnalyzeRequest } from "../schema";
 import { checklistFor, DECISION_IDS } from "./checklist";
 import { parseAnswer, type Parsed } from "./parse";
+import { redactor } from "../privacy";
 import type { Context } from "./types";
 
 // The only place that talks to an AI model. To change provider, change this file.
@@ -75,6 +76,9 @@ type Reply = {
 };
 
 async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boolean, timeout: number): Promise<Parsed> {
+  // Phone numbers, addresses and keys stay here. The answer gets them back before the quotes are checked.
+  const private_ = redactor();
+  const sent = private_.hide(askedText(request)) + request.messages.map((m, i) => `<message number="${i + 1}">\n${private_.hide(m.text)}\n</message>`).join("\n");
   const base = process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com";
   const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
   const response = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -82,7 +86,7 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: instructions(ctx, request.type) }] },
-      contents: [{ role: "user", parts: [{ text: askedText(request) + request.messages.map((m, i) => `<message number="${i + 1}">\n${m.text}\n</message>`).join("\n") }] }],
+      contents: [{ role: "user", parts: [{ text: sent }] }],
       generationConfig: olderFields
         ? { responseMimeType: "application/json", responseJsonSchema: OUTPUT_SCHEMA }
         : { responseFormat: { text: { mimeType: "application/json", schema: OUTPUT_SCHEMA } } },
@@ -95,7 +99,7 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
   const answer = (first?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
   const parsed = parseAnswer(answer, first?.finishReason !== undefined && first.finishReason !== "STOP");
   if (!parsed) throw new Error("Unreadable answer");
-  return parsed;
+  return private_.restore(parsed);
 }
 
 /**

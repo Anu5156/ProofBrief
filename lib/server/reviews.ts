@@ -50,13 +50,16 @@ function alone<T>(id: string, work: () => Promise<T>): Promise<T> {
   return next;
 }
 
-/** Links that ran out more than a week ago are removed. */
+/** How long answers stay after a link runs out. The owner of the server can change it. */
+const keep = () => (Number(process.env.REVIEW_RETENTION_DAYS) >= 0 && process.env.REVIEW_RETENTION_DAYS ? Number(process.env.REVIEW_RETENTION_DAYS) : 7) * DAY;
+
+/** Links past that time are removed. */
 async function tidy(now: number): Promise<number> {
   let kept = 0;
   for (const name of await readdir(/*turbopackIgnore: true*/ dir())) {
     if (!name.endsWith(".json")) continue;
     const r = await read(name.slice(0, -5));
-    if (r && Date.parse(r.expiresAt) + 7 * DAY < now) await rm(path.join(/*turbopackIgnore: true*/ dir(), name), { force: true });
+    if (r && Date.parse(r.expiresAt) + keep() < now) await rm(path.join(/*turbopackIgnore: true*/ dir(), name), { force: true });
     else kept++;
   }
   return kept;

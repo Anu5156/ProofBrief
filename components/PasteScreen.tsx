@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { EXAMPLES } from "@/lib/example";
+import { aiAllowed, setAi } from "@/lib/consent";
 import { checkInput, type InputProblem } from "@/lib/input";
 import { detectLanguage } from "@/lib/language";
 import { detectTemplate } from "@/lib/template-data";
@@ -18,6 +19,8 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
   const [receivedAt, setReceivedAt] = useState("");
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<InputProblem | null>(null);
+  const [ai, setAiChoice] = useState(false);
+  useEffect(() => setAiChoice(aiAllowed()), []);
 
   // Set after loading, because the server doesn't know the visitor's clock.
   useEffect(() => setReceivedAt(localNow()), []);
@@ -171,10 +174,13 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
             </div>
           </details>
 
+          <label className="choice consent">
+            <input type="checkbox" checked={ai} onChange={(e) => { setAiChoice(e.target.checked); setAi(e.target.checked); }} /> Let Google&apos;s Gemini AI read the text
+          </label>
           <p className="privacy">
-            <strong>Before you check:</strong> the text goes to Google&apos;s Gemini AI, and Google
-            may use it to improve its products. Remove names, phone numbers and other private
-            details. Projects are saved in this browser. A copy of a brief goes to our server only if you make a client review link.
+            <strong>Before you tick it:</strong> the text goes to Google, which may use it to improve its products.
+            We hide phone numbers, email addresses, ID and card numbers and keys first, but not names.
+            Without the tick, only our own rules read it. Projects are saved in this browser.
           </p>
         </form>
       </main>

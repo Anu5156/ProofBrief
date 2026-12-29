@@ -34,6 +34,8 @@ import { HistoryTab } from "./HistoryTab";
 import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
 import { ComposeTab, NEW_WRITER, type Writer } from "./ComposeTab";
 import type { Facts } from "@/lib/compose";
+import { aiAllowed } from "@/lib/consent";
+import { findInjection } from "@/lib/privacy";
 import { statusOf, type Summary } from "@/lib/workspace";
 import { create, move as moveDecision, refusal, STATUS, type Decision } from "@/lib/decisions";
 import { STANDING } from "@/lib/delivery";
@@ -45,10 +47,12 @@ import { reqId } from "@/lib/graph";
 import { when } from "@/lib/project";
 import { DecisionsTab, type Requirement } from "./DecisionsTab";
 import { ExportTab } from "./ExportTab";
+import { LanguageTab } from "./LanguageTab";
+import { TeamTab } from "./TeamTab";
 import { ClientTab } from "./ClientTab";
 import { ReviewTab } from "./ReviewTab";
 
-const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Decisions", "Client", "Risks", "Readiness", "Write", "Graph", "History", "Export"] as const;
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Decisions", "Client", "Risks", "Readiness", "Write", "Graph", "History", "Export", "Language", "Team"] as const;
 type Tab = (typeof TABS)[number];
 
 /** A saved project, as it was on this screen. */
@@ -57,6 +61,7 @@ export type Kept = Partial<{
   choices: Record<string, Choice>; rounds: Round[]; given: Ids; myEdits: Edits; riskLog: RiskLog; ops: Op[]; effect: string;
   requests: Request[]; moves: Moves; scope: Scope; wrong: string[]; letter: Letter; writer: Writer;
   decisions: Decision[]; versions: Version<Restorable>[]; links: Share[];
+  teamNotes: string[];
 }>;
 
 /** What restoring a version puts back. */
@@ -120,6 +125,7 @@ export function ReviewScreen(props: Props) {
   const [decisions, setDecisions] = useState<Decision[]>(kept.decisions ?? []);
   const [versions, setVersions] = useState<Version<Restorable>[]>(kept.versions ?? []);
   const [links, setLinks] = useState<Share[]>(kept.links ?? []);
+  const [teamNotes, setTeamNotes] = useState<string[]>(kept.teamNotes ?? []);
   const [sharing, setSharing] = useState(false);
   const [shareProblem, setShareProblem] = useState("");
   const [saveProblem, setSaveProblem] = useState("");
@@ -338,7 +344,7 @@ export function ReviewScreen(props: Props) {
     setSharing(true);
     setShareProblem("");
     try {
-      const made = await createShare(snapshotOf(input, delivery, decisions, from), days, code);
+      const made = await createShare(snapshotOf(input, delivery, decisions, from, teamNotes), days, code);
       setLinks((l) => [...l, made]);
       log("Made a review link for the client.");
     } catch (e) {
@@ -457,7 +463,7 @@ export function ReviewScreen(props: Props) {
   };
 
   // Save after every change. Nothing is saved half way through a new check.
-  const state = { project, analysis, points, deliverables, history, overview, order, myWork, choices, rounds, given, myEdits, riskLog, ops, effect, requests, moves, scope, wrong, letter, writer, decisions, versions, links };
+  const state = { project, analysis, points, deliverables, history, overview, order, myWork, choices, rounds, given, myEdits, riskLog, ops, effect, requests, moves, scope, wrong, letter, writer, decisions, versions, links, teamNotes };
   useEffect(() => {
     if (!busy) setSaveProblem(props.onSave(state, summary));
   });
@@ -640,10 +646,16 @@ export function ReviewScreen(props: Props) {
         )}
         {analysis.mode === "rules-only" && (
           <p className="notice">
-            <strong>The AI reader isn&apos;t available, so only our own rules ran.</strong> Points
+            <strong>{aiAllowed() ? "The AI reader isn't available, so only our own rules ran." : "You haven't allowed the AI reader, so only our own rules ran."}</strong> Points
             under “Not checked” may be in the message. Read it yourself too.
           </p>
         )}
+        {inOrder(project.messages).map((m, i) => findInjection(m.text).slice(0, 1).map((words) => (
+          <p key={`${m.id}${words}`} className="notice">
+            <strong>Message {i + 1} has text that looks like an instruction to an AI: “{words}”.</strong> It is treated only as
+            something the client wrote. Nothing is confirmed or approved because of it.
+          </p>
+        )))}
         {nothingFound && (
           <p className="notice">
             <strong>We found no project details in this message.</strong> Check that you pasted the
@@ -739,6 +751,30 @@ export function ReviewScreen(props: Props) {
               }}
               onAccept={accept}
               onIgnore={(share, response, item) => mark(share, response.at, item, "ignored")}
+            />
+          )}
+          {tab === "Language" && (
+            <LanguageTab
+              input={input}
+              messages={project.messages}
+              points={live}
+              choice={project.language}
+              asking={questionLanguage}
+              busy={busy}
+              onChoice={(language) => void recheck(prepare({ ...project, language }, props.types.all), "Changed the language.")}
+            />
+          )}
+          {tab === "Team" && (
+            <TeamTab
+              projectId={project.id}
+              title={input.title}
+              items={[
+                ...live.map((p) => ({ key: `req:${keyOf(p.original)}`.slice(0, 120), kind: "requirement" as const, title: p.field.slice(0, 300), detail: (p.status === "confirmed" ? p.value : p.proposal ? `Proposed: ${p.proposal}` : "Not confirmed yet").slice(0, 1000) })),
+                ...shown.filter((d) => d.label.trim()).map((d) => ({ key: `del:${d.id}`.slice(0, 120), kind: "deliverable" as const, title: d.label.trim().slice(0, 300), detail: "" })),
+                ...openQuestions(live).filter((p) => p.question.trim()).map((p) => ({ key: `ask:${keyOf(p.original)}`.slice(0, 120), kind: "task" as const, title: p.question.trim().slice(0, 300), detail: `Ask the client about ${p.field}`.slice(0, 1000) })),
+              ]}
+              notes={teamNotes}
+              onNotes={setTeamNotes}
             />
           )}
           {tab === "Export" && <ExportTab sources={{ input, delivery, scope, changes, risks: riskList, decisions, versions, history, ids, date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), when } satisfies Sources} />}

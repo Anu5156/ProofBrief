@@ -7,6 +7,9 @@ async function openExample(page: Page) {
   await page.getByRole("button", { name: "Check this request" }).click();
   await expect(page.getByRole("heading", { name: "Confirmed (4)" })).toBeVisible();
 }
+// The user has already allowed the AI reader. e2e/privacy-team.spec.ts covers saying no.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("proofbrief.ai", "yes")));
+
 const tab = (page: Page, name: RegExp) => page.getByRole("tab", { name }).click();
 const noSideScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 

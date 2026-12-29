@@ -1,3 +1,4 @@
+import { clean } from "./privacy";
 import type { LanguageChoice } from "./language";
 import type { Template } from "./template";
 
@@ -60,7 +61,7 @@ export function localNow(now = new Date()): string {
 }
 
 export const newMessage = (text: string, source: Source = "chat", receivedAt = localNow()): Message => ({
-  id: `m-${code(8)}`, text, source, receivedAt: receivedAt || localNow(),
+  id: `m-${code(8)}`, text: clean(text), source, receivedAt: receivedAt || localNow(),
 });
 
 export const newProject = (): Project => ({

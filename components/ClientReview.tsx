@@ -90,6 +90,13 @@ export function ClientReview({ id }: { id: string }) {
               </section>
             ))}
 
+            {(s.notes?.length ?? 0) > 0 && (
+              <section>
+                <h3>Notes for you</h3>
+                <ul className="plain">{s.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
+              </section>
+            )}
+
             {s.questions.length > 0 && <h2>Questions for you</h2>}
             {s.questions.map((q) => (
               <label key={q.id} className="field-block">{q.text}

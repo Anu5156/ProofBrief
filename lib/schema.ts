@@ -17,6 +17,8 @@ export const requestSchema = z
     category: z.enum(["auto", ...CATEGORY_IDS]),
     type: z.string().max(60),
     language: z.enum(["auto", "en", "hi", "kn"]),
+    /** The user agreed to send the text to the AI service. Without it, only our own rules run. */
+    ai: z.boolean().optional(),
     /** What the project type adds to the standard questions. It is the user's own list, not the client's words. */
     template: z.object({
       skip: z.array(z.enum(DECISION_IDS)).max(24),

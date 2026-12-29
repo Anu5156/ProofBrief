@@ -3,6 +3,7 @@ import { checkShare, type Share } from "@/lib/share";
 import { when } from "@/lib/project";
 import { arrange, percent, SORTS, STATUSES, type Filter, type Saved, type Sort, type Status } from "@/lib/workspace";
 import { Dialog } from "./Dialog";
+import { Privacy } from "./Privacy";
 import { Logo } from "./Logo";
 
 type Props = {
@@ -11,6 +12,8 @@ type Props = {
   onNew: () => void;
   onArchive: (id: string, archived: boolean) => void;
   onDelete: (id: string) => void;
+  onEverything: () => void;
+  onTeam: () => void;
 };
 
 const GROUPS = [
@@ -19,7 +22,8 @@ const GROUPS = [
 ] as const;
 const TOTALS = [["questions", "Unresolved questions"], ["approvals", "Pending approvals"], ["changes", "New scope changes"], ["contradictions", "Contradictions"]] as const;
 
-export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Props) {
+export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEverything, onTeam }: Props) {
+  const [privacy, setPrivacy] = useState(false);
   const [f, setFilter] = useState<Filter>({ search: "", status: "all", type: "", shelf: "active", sort: "recent" });
   const [deleting, setDeleting] = useState<Saved | null>(null);
   /** Projects whose review link has replies that haven't been opened yet. */
@@ -50,11 +54,15 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Prop
     <>
       <header className="bar">
         <Logo />
-        <button className="btn" type="button" onClick={onNew}>New project</button>
+        <span className="bar-actions">
+          <button className="btn ghost" type="button" onClick={onTeam}>Team</button>
+          <button className="btn ghost" type="button" onClick={() => setPrivacy(true)}>Privacy</button>
+          <button className="btn" type="button" onClick={onNew}>New project</button>
+        </span>
       </header>
       <main className="dash">
         <h1>Your projects</h1>
-        <p className="soft">Saved in this browser. Only a client review link puts a copy on the server. On a shared computer, delete projects when you finish.</p>
+        <p className="soft">Saved in this browser. A copy goes to the server only when you make a review link or share with a team. On a shared computer, delete projects when you finish.</p>
 
         {projects.length === 0 ? (
           <div className="sheet page">
@@ -146,6 +154,8 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Prop
           </>
         )}
       </main>
+
+      {privacy && <Privacy projects={projects} onExpire={(ids) => ids.forEach(onDelete)} onEverything={() => { setPrivacy(false); onEverything(); }} onClose={() => setPrivacy(false)} />}
 
       {deleting && (
         <Dialog title="Delete this project?" onClose={() => setDeleting(null)}>

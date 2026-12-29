@@ -1,5 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
+// The user has already allowed the AI reader. e2e/privacy-team.spec.ts covers saying no.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("proofbrief.ai", "yes")));
+
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 const message = (page: Page) => page.getByRole("textbox", { name: "Client's message" });
 

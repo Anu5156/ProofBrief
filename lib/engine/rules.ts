@@ -255,7 +255,36 @@ function indic(r: string): Found[] {
   asWritten("images", /(?:फ़|फ\u093c|फ)ोटो[ज़ज]?\s(?:[\p{Script=Devanagari}]+\s){0,3}(?:भेज|दूं|दूँ|देंगे|दे)[\p{Script=Devanagari}]*(?:\s(?:दूंगा|दूंगी|दूँगा|दूँगी|देंगे))?/u.exec(r));
   asWritten("images", /ಫೋಟೋ[\p{Script=Kannada}]*\s(?:[\p{Script=Kannada}]+\s){0,3}(?:ಕಳುಹಿಸ|ಕೊಡ)[\p{Script=Kannada}]*/u.exec(r));
   asWritten("images", /\bphotos?\s(?:[a-z]+\s){0,2}(?:bhej (?:dunga|dungi|denge)|dunga|dungi|denge|kalisuttene|kaluhisuttene|kodtini|kodutteve)\b/i.exec(r));
+  out.push(...indicWords(r));
   return out;
+}
+
+/** Common requirements in Hindi and Kannada. The value is the client's own words, never a translation. */
+const INDIC: [DecisionId, string, RegExp][] = [
+  ["features", "Contact form", /संपर्क (?:फ़ॉर्म|फ़ॉर्म|फॉर्म)|कॉन्टैक्ट (?:फ़ॉर्म|फ़ॉर्म|फॉर्म)|ಸಂಪರ್ಕ (?:ಫಾರ್ಮ್|ನಮೂನೆ)/u],
+  ["features", "Online payment", /ऑनलाइन (?:पेमेंट|भुगतान)|ಆನ್\u200c?ಲೈನ್ (?:ಪಾವತಿ|ಪೇಮೆಂಟ್)|online (?:payment|pay) (?:chahiye|beku)/iu],
+  ["features", "Photo gallery", /(?:फ़ोटो|फ़ोटो|फोटो) (?:गैलरी|गेलरी)|ಫೋಟೋ ಗ್ಯಾಲರಿ/u],
+  ["features", "Login", /लॉग ?इन|ಲಾಗಿನ್/u],
+  ["pages", "Home page", /होम ?पेज|ಮುಖಪುಟ|ಹೋಮ್ ಪೇಜ್/u],
+  ["pages", "Menu page", /मेन्यू (?:पेज|पन्ना)|ಮೆನು (?:ಪುಟ|ಪೇಜ್)/u],
+  ["pages", "Contact page", /संपर्क (?:पेज|पन्ना)|ಸಂಪರ್ಕ ಪುಟ/u],
+  ["text", "Text and content", /(?:टेक्स्ट|लिखा हुआ|कंटेंट)[^।,.\n]{0,25}(?:भेज|दूंगा|दूँगा|देंगे|दूंगी)[\p{Script=Devanagari}]*|(?:ವಿಷಯ|ಪಠ್ಯ|ಟೆಕ್ಸ್ಟ್)[^,.\n]{0,25}(?:ಕಳುಹಿಸ|ಕೊಡ)[\p{Script=Kannada}]*|\b(?:text|content) (?:[a-z]+ )?(?:bhej (?:dunga|dungi|denge)|dunga|denge|kalisuttene|kodtini)\b/iu],
+  ["revisions", "Revision rounds", /(?:\d+|एक|दो|तीन) (?:बार )?(?:बदलाव|सुधार)|(?:\d+|ಒಂದು|ಎರಡು|ಮೂರು) (?:ಬಾರಿ )?ಬದಲಾವಣೆ(?:ಗಳು)?/u],
+  ["deadline", "", /\b\d{1,2} tarikh (?:tak|se pehle)|(?:\d{1,2}|[०-९]{1,2}) तारीख (?:तक|से पहले)|(?:\d{1,2}|[೦-೯]{1,2}) ತಾರೀ(?:ಖ|ಕ)ಿನ(?:ೊಳಗೆ| ಒಳಗೆ)/iu],
+];
+
+function indicWords(r: string): Found[] {
+  return INDIC.flatMap(([id, field, find]) => {
+    const m = find.exec(r);
+    if (!m) return [];
+    // "नहीं चाहिए" and "ಬೇಡ" belong to the same words, so the quote keeps them.
+    const clause = clauseAround(r, m.index, m.index + m[0].length).trim();
+    const no = NEGATION.test(clause) && clause.length <= 90;
+    const quote = no ? clause : m[0];
+    // A day of the month without a month is not a full date.
+    if (id === "deadline") return [make(id, quote, { clear: false, reason: `“${quote}” doesn't say which month.`, about: ["date", quote] })];
+    return [make(id, quote, { field, value: quote.trim() })];
+  });
 }
 
 export function ruleCandidates(texts: string[], ctx: Context): Candidate[] {

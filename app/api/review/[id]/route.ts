@@ -1,4 +1,5 @@
 import { allowed } from "@/lib/rate-limit";
+import { accept, otherSite, reply, visitor as from } from "@/lib/server/http";
 import { answerSchema } from "@/lib/review";
 import { answer, close, forOwner, view, type Refusal } from "@/lib/server/reviews";
 
@@ -12,10 +13,8 @@ const REFUSALS: Record<Refusal, [number, string]> = {
   locked: [423, "Too many wrong codes. Ask for a new link."],
   full: [409, "This link has had as many replies as it can take."],
 };
-const reply = (data: unknown, status = 200) => Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const refuse = (r: Refusal) => reply({ error: REFUSALS[r][1], why: r }, REFUSALS[r][0]);
 const busy = () => reply({ error: "Too many tries in one minute. Wait, then try again." }, 429);
-const from = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 // Keys and codes travel in headers, so they aren't written into server logs. The code is encoded, so any script works.
 const keys = (req: Request) => {
   let code = "";
@@ -38,18 +37,16 @@ export async function GET(req: Request, { params }: Context) {
 export async function POST(req: Request, { params }: Context) {
   const { id } = await params;
   const { key, code } = keys(req);
-  if (!allowed(`answer:${from(req)}`)) return busy();
-  const body = await req.text();
-  if (body.length > 100_000) return reply({ error: "That reply is too long." }, 413);
-  let data: unknown = null;
-  try { data = JSON.parse(body); } catch { /* Refused below. */ }
-  const parsed = answerSchema.safeParse(data);
+  const got = await accept(req, { name: "answer", maxBytes: 200_000 });
+  if (got instanceof Response) return got;
+  const parsed = answerSchema.safeParse(got.data);
   if (!parsed.success) return reply({ error: "Write your name, and keep each answer under 1,000 characters." }, 400);
   const saved = await answer(id, key, code, parsed.data);
   return typeof saved === "string" ? refuse(saved) : reply(saved, 201);
 }
 
 export async function DELETE(req: Request, { params }: Context) {
+  if (otherSite(req)) return reply({ error: "That request came from another site." }, 403);
   const { id } = await params;
   const erase = new URL(req.url).searchParams.get("erase") === "1";
   return (await close(id, keys(req).owner ?? "", erase)) ? reply({ ok: true }) : refuse("missing");

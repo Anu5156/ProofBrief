@@ -13,6 +13,8 @@ export const snapshotSchema = z.object({
   requirements: z.array(z.object({ id, name: text(200), value: text(), proposed: z.boolean() })).max(100),
   deliverables: z.array(z.object({ id, name: text(400), done: z.boolean() })).max(100),
   approvals: z.array(z.object({ id, title: text(200), detail: text() })).max(60),
+  /** Only notes the team marked for the client. Internal ones never reach this. */
+  notes: z.array(text(2000)).max(50).default([]),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
