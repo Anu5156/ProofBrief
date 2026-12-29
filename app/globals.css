@@ -385,6 +385,31 @@ mark[data-faded] { background: none; border-bottom-color: rgb(20 30 60 / 0.25); 
 .trace div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 16px; }
 .trace dd { margin: 0 0 6px; white-space: pre-line; }
 
+/* Risks */
+.risk-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-top: 10px; }
+.risk-tools .filters { margin-top: 0; }
+.risk-tools label { display: flex; align-items: center; gap: 8px; color: var(--ink-soft); }
+.risk-tools select { flex: 1; min-width: 0; min-height: 42px; padding: 0 10px; border: 1px solid #8a96b3; border-radius: 8px; background: #fff; color: var(--ink); }
+.risk-list { margin-top: 14px; }
+.risk-card { padding: 22px 0; border-top: 1px solid var(--rule); }
+.risk-card h3 { margin: 6px 0 4px; font-size: 1.1875rem; }
+.risk-card dl { margin: 12px 0 14px; }
+.risk-card dl > div { display: grid; grid-template-columns: 130px 1fr; gap: 0 14px; padding: 5px 0; }
+.risk-card dt { color: var(--ink-soft); }
+.risk-card dd { margin: 0; }
+.risk-card dd > span { display: block; }
+.risk-card .link { min-height: 28px; padding: 0; text-align: left; }
+.risk-card .origins { gap: 10px; }
+.severity { display: inline-block; min-width: 80px; margin-right: 8px; padding: 3px 10px; border-radius: 6px; font-size: 0.9375rem; text-align: center; }
+.severity.high { background: var(--ruby-wash); color: var(--ruby-ink); }
+.severity.medium { background: var(--topaz-wash); color: var(--topaz-ink); }
+.severity.low { background: #e6ebf6; color: var(--ink-soft); }
+@media (max-width: 560px) {
+  .risk-card dl > div { grid-template-columns: 1fr; }
+  .risk-tools label { width: 100%; }
+  .risk-tools .filters { margin-inline: -8px; padding-inline: 0; flex-wrap: wrap; }
+}
+
 /* Dependencies */
 .sequence { margin: 6px 0 18px; }
 .sequence li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
@@ -540,6 +565,13 @@ summary { padding: 16px 0; font-weight: 650; }
 ::view-transition-group(sheet) { animation-duration: 0.55s; animation-timing-function: var(--ease); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.35s; }
 
+@media (max-width: 1240px) {
+  .bar { gap: 8px 16px; padding: 0 24px; }
+  .tabs { gap: 0; }
+  .tabs button { padding: 0 8px; }
+  .tabs button::after { inset-inline: 8px; }
+  .notice { margin-inline: 24px; }
+}
 @media (max-width: 900px) {
   .bar { min-height: 0; padding: 14px 16px 6px; }
   .tabs { order: 3; width: 100%; }

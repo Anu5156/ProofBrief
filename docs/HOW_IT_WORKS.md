@@ -175,6 +175,21 @@ It reads what is written. It can't know that a budget is too small for the work.
 - The user can add, remove and put back links. The history lists what was added and removed.
 - The question order and ScopeGuard use the same links.
 
+### Risks
+
+`lib/risks.ts` finds risks with plain code, from what the other parts already know. No AI is involved.
+
+- **Kinds:** deadline, budget, missing content, responsibilities, outside services and accounts, integrations, deliverables,
+  conflicts, approval and scope growth.
+- **Severity** starts from how much the decision matters (`lib/engine/impact.ts`). It goes up one step if other requirements
+  can't go on without it. A conflict or a circle is always high. The reason is shown on every risk.
+- **Evidence** is the client's words with the message number. If there are none, the risk says that we found nothing.
+- **Accept** means "I know, and I go on". **Dismiss** means "this isn't a risk here". Both need a reason. If the facts change,
+  the risk opens again.
+- **Resolved** is never ticked by hand. A risk is resolved when its cause is gone, and it says how.
+- ProofBrief can't check if an outside service or account really works. It only knows what the user marked as ready.
+- These are fixed rules, not predictions. A short list doesn't mean that nothing can go wrong.
+
 ### Vague words
 
 `lib/engine/ambiguity.ts` holds the words, and for each one:

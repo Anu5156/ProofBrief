@@ -6,16 +6,18 @@ import { guessId, link, linkNumbered, readTurns, type Effect, type Round } from 
 import { reportOn } from "@/lib/reply";
 import { addEdge, analyseDependencies, findEdges, NO_EDITS, putBackEdge, removeEdge, setReady, type Edits } from "@/lib/dependencies";
 import { buildGraph, giveIds, type Ids } from "@/lib/graph";
+import { choose, findRisks, listRisks, NO_RISKS, reopen, track, type RiskLog } from "@/lib/risks";
 import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
 import { briefJson, download } from "@/lib/export";
 import { detectLanguage, LANGUAGES } from "@/lib/language";
 import { compare, describeChange, firstLabels, type Entry } from "@/lib/history";
 import { deliverablesOf, editValue, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
-import { buildQuestions, listText, pick, type Choice } from "@/lib/questions";
+import { buildQuestions, listText, MOST, pick, type Choice } from "@/lib/questions";
 import { CATEGORIES, detectCategory, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
 import type { Analysis, Quote } from "@/lib/schema";
 import { BriefTab } from "./BriefTab";
 import { GraphTab } from "./GraphTab";
+import { RisksTab } from "./RisksTab";
 import { ScopeTab } from "./ScopeTab";
 import { DeliveryTab } from "./DeliveryTab";
 import { CopyButton } from "./CopyButton";
@@ -28,7 +30,7 @@ import { HistoryTab } from "./HistoryTab";
 import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
 import { ReviewTab } from "./ReviewTab";
 
-const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Graph", "History"] as const;
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = { project: Project; analysis: Analysis; onClose: () => void };
@@ -62,6 +64,8 @@ export function ReviewScreen(props: Props) {
   const [given, setGiven] = useState<Ids>(() => giveIds({}, points));
   /** Dependencies the user added or removed, and what is ready. */
   const [edits, setEdits] = useState<Edits>(NO_EDITS);
+  /** What the user decided about risks, and when each one came and went. */
+  const [riskLog, setRiskLog] = useState<RiskLog>(NO_RISKS);
   const [scope, setScope] = useState<Scope>(NO_SCOPE);
   const [wrong, setWrong] = useState<string[]>([]);
   const [letter, setLetter] = useState<Letter>(NEW_LETTER);
@@ -72,7 +76,7 @@ export function ReviewScreen(props: Props) {
   const [leaving, setLeaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
-  // Six tabs don't fit on a small phone, so keep the open one in sight.
+  // All the tabs don't fit on a small phone, so keep the open one in sight.
   useEffect(() => {
     document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [tab]);
@@ -152,6 +156,12 @@ export function ReviewScreen(props: Props) {
       return fresh.length ? { ...s, seen: [...s.seen, ...fresh.map((c) => c.id)], events: [...s.events, ...fresh.map((c) => ({ at, who: "ScopeGuard" as const, text: `Found a difference. ${sentence(c)}.` }))] } : s;
     });
   });
+
+  const risks = findRisks({ dependencies, deliverables: shown, delivery, scope, changes, messages: project.messages });
+  useEffect(() => {
+    if (!busy) setRiskLog((l) => track(l, risks, points, localNow()));
+  });
+  const riskList = listRisks(riskLog, risks);
 
   const nameOf = (key: string) => points.find((p) => keyOf(p.original) === key)?.field ?? "";
   const show = (id: string) => {
@@ -237,7 +247,7 @@ export function ReviewScreen(props: Props) {
               tabIndex={tab === t ? 0 : -1}
               onClick={() => setTab(t)}
             >
-              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Questions" ? `Questions (${questions.length})` : t}
+              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Risks" ? `Risks (${riskList.filter((x) => x.state === "open").length})` : t === "Questions" ? `Questions (${questions.length})` : t}
             </button>
           ))}
         </div>
@@ -354,7 +364,7 @@ export function ReviewScreen(props: Props) {
               {...input}
               onDownload={() => {
                 const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
-                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies), null, 2), "application/json");
+                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList), null, 2), "application/json");
               }}
               onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
               onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
@@ -406,6 +416,36 @@ export function ReviewScreen(props: Props) {
               onWork={setWork}
               onLog={log}
               onDeliverable={(id, done) => setDeliverables((all) => all.map((d) => (d.id === id ? { ...d, done } : d)))}
+              onShow={show}
+            />
+          )}
+          {tab === "Risks" && (
+            <RisksTab
+              list={riskList}
+              title={title}
+              messages={project.messages}
+              onChoose={(risk, to, note) => {
+                setRiskLog((l) => choose(l, risk, to, note, localNow()));
+                log(`You ${to} a risk: ${risk.title}. Reason: ${note}`, risk.key || null);
+              }}
+              onReopen={(risk) => {
+                setRiskLog((l) => reopen(l, risk.id));
+                log(`You opened a risk again: ${risk.title}.`, risk.key || null);
+              }}
+              onFix={(fix) => {
+                if (fix.do === "ready") setEdits((e) => setReady(e, fix.needId, true));
+                else if (fix.do === "review") show(fix.pointId);
+                else if (fix.do === "go") setTab(fix.tab);
+                else {
+                  // Keep the other questions, but never more than five in all.
+                  const mine = questions.find((q) => [q.point, ...q.also].some((p) => p.id === fix.pointId));
+                  if (mine && !chosen.includes(mine)) {
+                    const keep = [mine, ...chosen.slice(0, MOST - 1)];
+                    setChoices((c) => ({ ...c, ...Object.fromEntries(questions.filter((q) => keep.includes(q) || c[q.id] !== "removed").map((q) => [q.id, keep.includes(q) ? "on" : "off"] as const)) }));
+                  }
+                  setTab("Questions");
+                }
+              }}
               onShow={show}
             />
           )}

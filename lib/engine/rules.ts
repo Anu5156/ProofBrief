@@ -194,7 +194,7 @@ const PATTERNS: { id: DecisionId; find: RegExp; value?: (m: RegExpExecArray) => 
   { id: "constraints", find: /\b(?:must|has to|have to|needs? to|should)\s+(?:follow|comply with|respect|obey|match|keep)\s+(?:to\s+)?[^.,;\n]{4,60}/gi },
   { id: "revisions", find: /\b(?:(?:up to|at least|maximum)\s+)?(?:\d+|one|two|three|four|five)\s+(?:rounds?\s+of\s+)?(?:free\s+)?(?:revisions?|changes|corrections|edits|review rounds?)\b/gi },
   { id: "done", find: /\b(?:finished|done|complete)\s+(?:only\s+)?(?:when|once)\s+([^.;\n]{5,90})/gi },
-  { id: "approval", find: /\b(?:(?:my|our)\s+[a-z]+|i|we)\s+(?:will|must|has to|have to|need to|needs to)\s+(?:approve|sign off)(?:\s+[^.,;\n]{2,40})?|\bapproved\s+by\s+[^.,;\n]{2,40}/gi },
+  { id: "approval", find: /\b(?:(?:my|our)\s+[a-z]+|i|we)\s+(?:will|must|has to|have to|need to|needs to)\s+(?:approve|sign off)(?:\s+[^.,;\n]{2,40})?|\b(?!(?:the|an?|it|this|that|they|he|she|who|you|admins?|staff|users?|customers?|members?|managers?|moderators?|and)\b)(?:(?:my|our)\s+)?[a-z]+(?:\s+(?:and|&)\s+(?:(?:my|our)\s+)?[a-z]+)?\s+(?:will|must|has to|have to|needs? to)\s+(?:approve|sign off(?:\s+on)?)\s+(?:it\b|(?:the|every|each)\s+(?:final\s+)?(?:work|design|website|site|app|logo|video|text|version)\b)|\bapproved\s+by\s+[^.,;\n]{2,40}/gi },
   { id: "delivery", find: /\b(?:send|deliver|give|share|hand over)\s+(?:us\s+|me\s+)?(?:(?:the|all|full)\s+)*(?:source code|source files?|files?|code|artwork)\b[^.,;\n]{0,40}|\bin\s+(?:png|pdf|svg|psd|jpe?g|ai|mp4)(?:\s*(?:,|and|&)\s*(?:png|pdf|svg|psd|jpe?g|ai|mp4))*(?:\s+formats?)?\b/gi },
 ];
 

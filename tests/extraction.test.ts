@@ -41,6 +41,7 @@ describe("every kind of requirement, using rules alone", () => {
     ["testing", "The app should be tested on older phones", "Should be tested on older phones"],
     ["done", "The site is finished when customers can pay", "Finished when customers can pay"],
     ["approval", "Website for a shop. My partner will approve the design", "My partner will approve the design"],
+    ["approval", "Website for a shop. Asha and Ravi will approve it.", "Asha and Ravi will approve it"],
     ["delivery", "I need a logo in PNG and SVG format", "In PNG and SVG format"],
   ])("%s: %s", (id, text, value) => {
     expect(all(text, id)).toContainEqual(expect.objectContaining({ status: "confirmed", value }));

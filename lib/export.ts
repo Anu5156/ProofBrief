@@ -4,6 +4,7 @@ import type { Brief } from "./brief";
 import type { Delivery } from "./delivery";
 import { NOTICE, standing, type Change, type Scope } from "./scope";
 import type { Dependencies } from "./dependencies";
+import type { Listed } from "./risks";
 import { reqId, type Ids } from "./graph";
 import type { Entry } from "./history";
 import { agreed, isAdded, keyOf, levelOf, TO_BE_CONFIRMED, type Deliverable, type EditablePoint } from "./points";
@@ -18,7 +19,7 @@ const sourceSchema = z.object({
   end: z.number().int().min(1),
 });
 export const briefSchema = z.object({
-  format: z.literal("proofbrief/10"),
+  format: z.literal("proofbrief/11"),
   project: z.object({ id: z.string(), title: z.string(), category: z.string(), type: z.string() }),
   requirements: z.array(
     z.object({
@@ -63,6 +64,12 @@ export const briefSchema = z.object({
     settleFirst: z.array(z.string()),
     circles: z.array(z.array(z.string())),
   }),
+  /** What to check, from fixed rules. Not a prediction. `requirement` is null if it is about no single one. */
+  risks: z.array(z.object({
+    category: z.string(), severity: z.enum(["high", "medium", "low"]), why: z.string(), title: z.string(), reason: z.string(), requirement: z.string().nullable(),
+    evidence: z.array(z.object({ text: z.string(), message: z.number().int().min(1).nullable() })), actions: z.array(z.string()),
+    status: z.enum(["open", "accepted", "dismissed", "resolved"]), note: z.string().nullable(),
+  })),
   /** Null until the user saves an approved scope. */
   scope: z.object({
     notice: z.string(),
@@ -97,10 +104,11 @@ export function briefJson(
   scope?: Scope & { changes: Change[] },
   ids: Ids = {},
   dependencies?: Dependencies,
+  risks: Listed[] = [],
 ): BriefJson {
   const number = new Map(inOrder(messages).map((m, i) => [m.id, i + 1]));
   return briefSchema.parse({
-    format: "proofbrief/10",
+    format: "proofbrief/11",
     project,
     requirements: points.map((p) => {
       const settled = p.status === "confirmed";
@@ -143,6 +151,11 @@ export function briefJson(
       settleFirst: (dependencies?.order ?? []).map((s) => reqId(ids[s.key])),
       circles: (dependencies?.circles ?? []).map((c) => c.map((k) => reqId(ids[k]))),
     },
+    risks: risks.map((x) => ({
+      category: x.risk.category, severity: x.risk.severity, why: x.risk.because, title: x.risk.title, reason: x.risk.why, requirement: x.risk.key ? reqId(ids[x.risk.key]) : null,
+      evidence: x.risk.evidence.map((e) => ({ text: e.text, message: inOrder(messages).findIndex((m) => m.id === e.messageId) + 1 || null })), actions: x.risk.actions,
+      status: x.state, note: x.note || x.how || null,
+    })),
     scope: scope?.versions.length
       ? {
           notice: NOTICE,

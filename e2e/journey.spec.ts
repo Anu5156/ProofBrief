@@ -171,7 +171,7 @@ test("starting over asks first, then clears the request", async ({ page }) => {
 
 test("the page never scrolls sideways", async ({ page }) => {
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
@@ -585,13 +585,16 @@ test("open points can't be checked, and checklists can be changed", async ({ pag
 test("fits a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // Nothing may stick out of the white sheet either.
     const out = await page.locator(".page .switch").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().right > e.closest(".page")!.getBoundingClientRect().right).length);
     expect(out).toBe(0);
   }
+  await page.getByRole("tab", { name: "Risks" }).click();
+  const kinds = page.getByLabel("Kind");
+  expect(await kinds.evaluate((e) => e.getBoundingClientRect().right <= e.closest(".page")!.getBoundingClientRect().right)).toBe(true);
   await page.getByRole("tab", { name: "Graph" }).click();
   await page.getByRole("button", { name: "Dependencies", exact: true }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
@@ -871,4 +874,55 @@ test("dependencies: order, impact, own links, a circle, and the next message", a
   await page.getByRole("tab", { name: "History" }).click();
   await page.getByRole("button", { name: "Changes", exact: true }).click();
   await expect(page.locator(".page")).toContainText("You added a dependency: Order cakes needs Definition of done.");
+});
+
+test("risks: see the proof, decide with a reason, resolve, ask, and report", async ({ page }) => {
+  await openExample(page);
+  const tab = page.getByRole("tab", { name: /^Risks/ });
+  await expect(tab).toHaveText("Risks (8)");
+  await tab.click();
+  const card = (name: RegExp) => page.getByRole("listitem", { name });
+  await expect(page.getByRole("listitem", { name: /Order cakes/ })).toContainText("“people should be able to order cakes” message 1");
+
+  // No reason, no decision.
+  const style = card(/The look may need/);
+  await style.getByRole("button", { name: "Dismiss" }).click();
+  await style.getByRole("button", { name: "Dismiss" }).click();
+  await expect(style).toBeVisible();
+  await style.getByLabel("Why isn't this a risk here?").fill("They like our last website");
+  await style.getByRole("button", { name: "Dismiss" }).click();
+  await expect(style).toHaveCount(0);
+  const deadline = card(/There is no clear deadline/);
+  await deadline.getByRole("button", { name: "Accept the risk" }).click();
+  await deadline.getByLabel("Why do you go on with this risk?").fill("We start with the design");
+  await deadline.getByRole("button", { name: "Accept", exact: true }).click();
+  await card(/photos from the client/).getByRole("button", { name: "It's ready now" }).click();
+  await expect(tab).toHaveText("Risks (5)");
+
+  await page.getByRole("button", { name: "Resolved 1" }).click();
+  await expect(card(/photos from the client/)).toContainText("You marked it as ready.");
+  await page.getByRole("button", { name: "Dismissed 1" }).click();
+  await expect(style).toContainText("They like our last website");
+  await style.getByRole("button", { name: /^Open again/ }).click();
+  await page.getByRole("button", { name: "Open 6" }).click();
+  await page.getByLabel("Kind").selectOption("growth");
+  await expect(page.locator(".risk-card")).toHaveCount(3);
+
+  // Asking puts that question in the message, and still only five.
+  await card(/There is no limit on changes/).getByRole("button", { name: "Ask the client" }).click();
+  await expect(page.getByRole("tab", { name: /Questions/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Copy questions" }).click();
+  const lines = (await clipboard(page)).split("\n");
+  expect(lines).toHaveLength(5);
+  expect(lines.join()).toContain("rounds");
+
+  await confirmPoint(page, "Deadline", "15 January", "Phone call on Monday");
+  await tab.click();
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  const report = page.getByRole("article", { name: "Risk report" });
+  await expect(report).toContainText("Deadline: 15 January. Reported by you: Phone call on Monday.");
+  await expect(report).toContainText("They are not predictions.");
+  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("button", { name: "Changes", exact: true }).click();
+  await expect(page.locator(".page")).toContainText("You accepted a risk: There is no clear deadline.");
 });
