@@ -97,7 +97,7 @@ const numbers = (s: string) => words(s).filter((w) => /\d/.test(w)).map(Number).
 const day = (s: string) => Date.parse(/\b\d{4}\b/.test(s) ? s : `${s} 2001`);
 
 /** Signs that a change may mean more work. Signs only: two people still have to talk about it. */
-function mayAdd(kind: Kind, decision: string, before: string, after: string, wasNo: boolean): string {
+function mayAdd(kind: Kind, decision: string, before: string, after: string, wasNo: boolean, named: [number, number]): string {
   const area = AREA[decision as DecisionId];
   if (kind === "added" || kind === "unclear" && !before) {
     if (wasNo) return "The approved scope left this out.";
@@ -105,7 +105,8 @@ function mayAdd(kind: Kind, decision: string, before: string, after: string, was
     return "";
   }
   if (kind !== "changed") return "";
-  const [a, b] = [numbers(before)[0], numbers(after)[0]];
+  // "Home, menu and contact pages" has no number in it, but it does name three pages.
+  const [a, b] = [numbers(before)[0], numbers(after)[0]].map((n, i) => n ?? (decision === "pages" && named[i] ? named[i] : undefined)) as [number, number];
   if (decision === "deadline") {
     const [x, y] = [day(before), day(after)];
     return x && y && y < x ? "The new date is earlier, for the same work." : "";
@@ -153,7 +154,7 @@ export function findChanges(v: Version, n: Now): Change[] {
       field: p?.field ?? base!.field,
       words: linked?.text ?? step?.words ?? "", messageId: linked?.messageId ?? step?.messageId ?? "",
       by: linked || step ? "client" : "you",
-      mayAdd: mayAdd(kind, decision, before, after, !!base && isNo(base.value)),
+      mayAdd: mayAdd(kind, decision, before, after, !!base && isNo(base.value), [base?.deliverables.length ?? 0, item?.deliverables.length ?? 0]),
       deliverables: [...new Set([...(base?.deliverables ?? []), ...(EVERY.has(decision) ? v.items.flatMap((i) => i.deliverables) : [])])],
       dependents: near.map((i) => i.field),
       touches: near.map((i) => i.key),

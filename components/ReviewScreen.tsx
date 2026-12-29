@@ -7,6 +7,7 @@ import { reportOn } from "@/lib/reply";
 import { addEdge, analyseDependencies, findEdges, NO_EDITS, putBackEdge, removeEdge, setReady, type Edits } from "@/lib/dependencies";
 import { buildGraph, giveIds, type Ids } from "@/lib/graph";
 import { measure, NO_MOVES, record, type Moves } from "@/lib/readiness";
+import { applyOps, newRequest, rowText, simulate, type Base, type Op, type Request } from "@/lib/simulate";
 import { choose, findRisks, listRisks, NO_RISKS, reopen, track, type Fix, type RiskLog } from "@/lib/risks";
 import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
 import { briefJson, download } from "@/lib/export";
@@ -68,6 +69,10 @@ export function ReviewScreen(props: Props) {
   const [edits, setEdits] = useState<Edits>(NO_EDITS);
   /** What the user decided about risks, and when each one came and went. */
   const [riskLog, setRiskLog] = useState<RiskLog>(NO_RISKS);
+  /** A "what if" that touches nothing else, and the requests that came out of one. */
+  const [ops, setOps] = useState<Op[]>([]);
+  const [effect, setEffect] = useState("");
+  const [requests, setRequests] = useState<Request[]>([]);
   /** Each time the readiness score moved, and why. */
   const [moves, setMoves] = useState<Moves>(NO_MOVES);
   const [scope, setScope] = useState<Scope>(NO_SCOPE);
@@ -171,6 +176,33 @@ export function ReviewScreen(props: Props) {
   useEffect(() => {
     if (!busy) setMoves((m) => record(m, readiness, { messages: project.messages.map((x) => x.id), versions: scope.versions.length, at: localNow() }));
   });
+
+  const base: Base = { points, deliverables, category, language: questionLanguage, work, edits, scope, changes, messages: project.messages };
+  const simulation = tab === "Scope" && ops.length ? simulate(base, ops) : null;
+  /** The only way from a simulation into the project: a request that the client approved. */
+  function applyRequest(id: string) {
+    const r = requests.find((x) => x.id === id);
+    if (!r || r.status !== "approved" || r.appliedAt) return;
+    const note = `${r.id}, ${r.note}`;
+    const after = applyOps(points, r.ops, note, { language: questionLanguage, category });
+    const next = mergeDeliverables(deliverables, points, after);
+    setPoints(after);
+    setDeliverables(next);
+    const at = localNow();
+    if (version) {
+      // Both sides have agreed, so ScopeGuard doesn't ask again. The user still saves the next version.
+      const sure = new Set(after.filter((p) => !p.removed && p.status === "confirmed").map((p) => p.id));
+      const shownNext = next.filter((d) => d.pointId === null || sure.has(d.pointId));
+      const keys = r.rows.map((x) => x.key);
+      const mine = findChanges(version, { points: after, deliverables: shownNext, delivery: buildDelivery({ points: after.filter((p) => !p.removed), deliverables: shownNext, category, work }) }).filter((c) => keys.includes(c.key));
+      setScope((s) => ({
+        ...s, answers: { ...s.answers, ...Object.fromEntries(mine.map((c) => [c.id, { you: "accepted", yourNote: r.id, client: "approved", clientNote: note, effect: r.effect } as const])) },
+        events: [...s.events, { at, who: "Client", text: `Approved change request ${r.id}. ${r.note}.`.replace(/\.\.$/, ".") }],
+      }));
+    }
+    setHistory((h) => [...h, ...r.rows.map((x): Entry => ({ at, who: "You", point: x.key, text: `${rowText(x)}${x.isNew ? `, “${x.after}”` : ""}. Change request ${r.id}, approved by the client: ${r.note}.`.replace(/\.\.$/, ".") }))]);
+    setRequests((all) => all.map((x) => (x.id === id ? { ...x, appliedAt: at } : x)));
+  }
 
   const nameOf = (key: string) => points.find((p) => keyOf(p.original) === key)?.field ?? "";
   const show = (id: string) => {
@@ -389,7 +421,7 @@ export function ReviewScreen(props: Props) {
               {...input}
               onDownload={() => {
                 const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
-                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList, readiness), null, 2), "application/json");
+                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList, readiness, requests), null, 2), "application/json");
               }}
               onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
               onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
@@ -432,6 +464,24 @@ export function ReviewScreen(props: Props) {
               }}
               onMessage={(text) => changeMessages([...project.messages, newMessage(text)])}
               onShow={show}
+              simulator={{
+                points, ids, ops, effect, simulation, requests, language: questionLanguage,
+                onOps: setOps, onEffect: setEffect,
+                onDiscard: () => { setOps([]); setEffect(""); },
+                onConvert: () => {
+                  const r = simulation && newRequest(simulation, ops, effect, questionLanguage, requests.length + 1, localNow());
+                  if (!r) return;
+                  setRequests((all) => [...all, r]);
+                  setOps([]);
+                  setEffect("");
+                  log(`You wrote change request ${r.id}: ${r.rows.map(rowText).join("; ")}. The project hasn't changed.`);
+                },
+                onRequest: (id, status, note) => {
+                  setRequests((all) => all.map((r) => (r.id === id ? { ...r, status, note: note || r.note } : r)));
+                  log(`Change request ${id}: ${status === "sent" ? "you sent it to the client" : `the client ${status} it. ${note}`}.`.replace(/\.\.$/, "."));
+                },
+                onApply: applyRequest,
+              }}
             />
           )}
           {tab === "Delivery" && (

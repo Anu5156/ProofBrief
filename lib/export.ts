@@ -5,6 +5,7 @@ import type { Delivery } from "./delivery";
 import { NOTICE, standing, type Change, type Scope } from "./scope";
 import type { Dependencies } from "./dependencies";
 import { PARTS, READINESS_NOTICE, type Readiness } from "./readiness";
+import type { Request } from "./simulate";
 import type { Listed } from "./risks";
 import { reqId, type Ids } from "./graph";
 import type { Entry } from "./history";
@@ -20,7 +21,7 @@ const sourceSchema = z.object({
   end: z.number().int().min(1),
 });
 export const briefSchema = z.object({
-  format: z.literal("proofbrief/12"),
+  format: z.literal("proofbrief/13"),
   project: z.object({ id: z.string(), title: z.string(), category: z.string(), type: z.string() }),
   requirements: z.array(
     z.object({
@@ -77,6 +78,11 @@ export const briefSchema = z.object({
     parts: z.array(z.object({ name: z.string(), score: z.number().nullable(), sharePercent: z.number() })),
     lowers: z.array(z.object({ name: z.string(), part: z.string(), takesOff: z.number(), why: z.string(), action: z.string() })),
   }).nullable(),
+  /** Formal requests only. A simulation that is still open is never exported. */
+  changeRequests: z.array(z.object({
+    id: z.string(), at: z.string(), changes: z.array(z.object({ name: z.string(), before: z.string().nullable(), after: z.string().nullable() })), mayAffect: z.array(z.string()),
+    yourNote: z.string().nullable(), status: z.enum(["draft", "sent", "approved", "rejected"]), clientNote: z.string().nullable(), inTheProject: z.boolean(),
+  })),
   /** Null until the user saves an approved scope. */
   scope: z.object({
     notice: z.string(),
@@ -113,10 +119,11 @@ export function briefJson(
   dependencies?: Dependencies,
   risks: Listed[] = [],
   readiness?: Readiness,
+  requests: Request[] = [],
 ): BriefJson {
   const number = new Map(inOrder(messages).map((m, i) => [m.id, i + 1]));
   return briefSchema.parse({
-    format: "proofbrief/12",
+    format: "proofbrief/13",
     project,
     requirements: points.map((p) => {
       const settled = p.status === "confirmed";
@@ -169,6 +176,10 @@ export function briefJson(
       parts: readiness.parts.map((p) => ({ name: PARTS[p.id].name, score: p.score, sharePercent: p.share })),
       lowers: readiness.factors.map((f) => ({ name: f.name, part: PARTS[f.part].name, takesOff: f.costs, why: f.why, action: f.action })),
     } : null,
+    changeRequests: requests.map((r) => ({
+      id: r.id, at: r.at, changes: r.rows.map((x) => ({ name: x.name, before: x.isNew ? null : x.before, after: x.gone ? null : x.after })), mayAffect: r.affected,
+      yourNote: r.effect || null, status: r.status, clientNote: r.note || null, inTheProject: r.appliedAt !== "",
+    })),
     scope: scope?.versions.length
       ? {
           notice: NOTICE,

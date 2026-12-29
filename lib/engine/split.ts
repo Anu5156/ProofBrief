@@ -1,5 +1,6 @@
 import type { DecisionId } from "./checklist";
 import { sentenceCase, words, sameWord } from "./text";
+import { WAY } from "./lexicon";
 import type { Candidate } from "./types";
 
 // "Order cakes and pay online" is two requirements. "Book and cancel appointments"
@@ -12,6 +13,9 @@ const VERBS = /^(pay|book|order|buy|track|view|see|cancel|upload|download|search
 const LEAD = /^(.*?\b(?:should|must|can|could|will|need to|want to)\s+(?:be able to\s+)?)/i;
 const CUT = /\s*,\s*(?:and\s+)?|\s+(?:and|&)\s+/i;
 
+/** "Pay by card and UPI" is one requirement with two ways to pay. */
+const ONLY_WAYS = new RegExp(`^(?:${WAY})(?:\\s+or\\s+(?:${WAY}))*$`, "i");
+
 const covers = (part: string, value: string) => {
   const said = words(part);
   const v = words(value);
@@ -23,6 +27,7 @@ export function splitCompound(c: Candidate): Candidate[] {
   const lead = LEAD.exec(c.quote)?.[1] ?? "";
   const parts = c.quote.slice(lead.length).split(CUT).map((p) => p.trim()).filter(Boolean);
   if (parts.length < 2 || parts.length > 8) return [c];
+  if (parts.slice(1).some((p) => ONLY_WAYS.test(p))) return [c];
   const named = c.decision === "integrations" || c.decision === "technology";
   const whole = parts.every((p) => {
     if (lead) return VERBS.test(p) && p.split(/\s+/).length >= 2;

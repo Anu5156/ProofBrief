@@ -36,3 +36,6 @@ export const AMOUNT = new RegExp(
   `(?:₹|\\$|€|£|\\brs\\.?|\\binr|\\busd)\\s?${D}[0-9०-९೦-೯,]*(?:\\.\\d+)?(?:\\s?(?:${THOUSAND}|${LAKH})(?![\\p{L}\\p{M}]))?` +
     `|(?<![\\p{L}\\p{N}])${D}[0-9०-९೦-೯,]*(?:\\.\\d+)?\\s?(?:(?:${THOUSAND}|${LAKH})(?:\\s(?:${RUPEES}))?|${RUPEES})(?![\\p{L}\\p{M}])`, "iu");
 export const MONEY_TALK = /\b(budget|pay|spend|cost|price|afford|kharcha|dam|daam)\b|बजट|खर्च|दाम|कीमत|ಬಜೆಟ್|ಖರ್ಚು|ಬೆಲೆ/i;
+
+/** Ways to pay, as part of a pattern. */
+export const WAY = "(?:(?:credit|debit) )?cards?|upi|google pay|gpay|phonepe|paytm|net ?banking|wallets?|cash(?: on delivery)?|bank transfer";

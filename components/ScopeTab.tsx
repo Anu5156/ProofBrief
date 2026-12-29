@@ -8,6 +8,7 @@ import {
 import type { Language } from "@/lib/language";
 import { CopyButton } from "./CopyButton";
 import { PasteBox } from "./PasteBox";
+import { Simulator, type SimulatorProps } from "./Simulator";
 
 type Props = {
   scope: Scope;
@@ -23,43 +24,43 @@ type Props = {
   onVersion: () => void;
   onMessage: (text: string) => Promise<void>;
   onShow: (pointId: string) => void;
+  simulator: SimulatorProps;
 };
-type View = "changes" | "versions" | "report";
+type View = "changes" | "simulator" | "versions" | "report";
 
 export function ScopeTab(props: Props) {
   const { scope, changes, title, ready, onApproveScope } = props;
   const [view, setView] = useState<View>("changes");
   const [note, setNote] = useState("");
 
-  if (!scope.versions.length) {
-    return (
-      <div className="sheet page">
-        <h2>ScopeGuard</h2>
-        <p>First save the scope that you and the client agreed on. After that, ScopeGuard compares every new message with it and shows what is different.</p>
-        {ready.confirmed.length === 0 ? <p className="warn">Nothing is confirmed yet, so there is no scope to save.</p> : (
-          <form className="answer" aria-label="Approve the scope" onSubmit={(e) => { e.preventDefault(); if (note.trim()) onApproveScope(note.trim()); }}>
-            <p><strong>{ready.confirmed.length} confirmed {ready.confirmed.length === 1 ? "requirement goes" : "requirements go"} into version 1:</strong> {ready.confirmed.join(", ")}.</p>
-            {ready.open.length > 0 && <p className="warn">{ready.open.length} {ready.open.length === 1 ? "decision is" : "decisions are"} still open: {ready.open.join(", ")}. Settle them first if you can. An answer that comes later is marked “Was still open”.</p>}
-            <label htmlFor="scope-note">When and how did the client approve this scope?</label>
-            <input id="scope-note" required maxLength={300} value={note} placeholder="For example: email from Asha, 29 December" onChange={(e) => setNote(e.target.value)} />
-            <button className="btn" type="submit">Save the approved scope</button>
-          </form>
-        )}
-      </div>
-    );
-  }
+  const saved = scope.versions.length > 0;
   const head = (
     <div className="page-head brief-tools">
       <h2>ScopeGuard</h2>
       <div className="switch" role="group" aria-label="ScopeGuard view">
-        {([["changes", "Changes"], ["versions", "Versions"], ["report", "Report"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
+        {(saved ? [["changes", "Changes"], ["simulator", "Simulator"], ["versions", "Versions"], ["report", "Report"]] as const : [["changes", "Scope"], ["simulator", "Simulator"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
       </div>
     </div>
   );
   return (
     <div className="sheet page">
       {head}
-      {view === "changes" && <Changes {...props} />}
+      {view === "simulator" && <Simulator {...props.simulator} />}
+      {view === "changes" && !saved && (
+        <>
+          <p>First save the scope that you and the client agreed on. After that, ScopeGuard compares every new message with it and shows what is different.</p>
+          {ready.confirmed.length === 0 ? <p className="warn">Nothing is confirmed yet, so there is no scope to save.</p> : (
+            <form className="answer" aria-label="Approve the scope" onSubmit={(e) => { e.preventDefault(); if (note.trim()) onApproveScope(note.trim()); }}>
+              <p><strong>{ready.confirmed.length} confirmed {ready.confirmed.length === 1 ? "requirement goes" : "requirements go"} into version 1:</strong> {ready.confirmed.join(", ")}.</p>
+              {ready.open.length > 0 && <p className="warn">{ready.open.length} {ready.open.length === 1 ? "decision is" : "decisions are"} still open: {ready.open.join(", ")}. Settle them first if you can. An answer that comes later is marked “Was still open”.</p>}
+              <label htmlFor="scope-note">When and how did the client approve this scope?</label>
+              <input id="scope-note" required maxLength={300} value={note} placeholder="For example: email from Asha, 29 December" onChange={(e) => setNote(e.target.value)} />
+              <button className="btn" type="submit">Save the approved scope</button>
+            </form>
+          )}
+        </>
+      )}
+      {view === "changes" && saved && <Changes {...props} />}
       {view === "versions" && <Versions list={scope.versions} />}
       {view === "report" && <Report {...{ scope, changes, title }} />}
     </div>

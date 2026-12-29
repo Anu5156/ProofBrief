@@ -238,7 +238,9 @@ export function mergeEdits(before: EditablePoint[], fresh: Point[], messages?: {
       return p.status === "confirmed" ? next : settle({ ...next, resolved });
     }
     if (was.status === "confirmed" && was.origin !== "client") {
-      return { ...next, status: "confirmed", value: was.value, origin: was.origin, note: was.note, ruling: was.ruling, ...(was.ruling ? { quote: was.quote, others: was.others } : {}) };
+      return { ...next, status: "confirmed", value: was.value, origin: was.origin, note: was.note, ruling: was.ruling,
+        // A change request can bring its own list of pages.
+        ...(was.deliverables.join("\n") !== was.original.deliverables.join("\n") ? { deliverables: was.deliverables } : {}), ...(was.ruling ? { quote: was.quote, others: was.others } : {}) };
     }
     // The client settled it in the meantime, so our suggestion is no longer needed.
     if (was.proposal && p.status === "confirmed" && was.original.status !== "confirmed") return next;

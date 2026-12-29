@@ -971,3 +971,69 @@ test("readiness: the score, its formula, and what moves it", async ({ page }) =>
   await page.getByRole("button", { name: "Report", exact: true }).click();
   await expect(page.getByRole("article", { name: "Readiness report" })).toContainText("It is not legal advice");
 });
+
+test("simulator: try a change, discard it, then make it a request the client approves", async ({ page }) => {
+  await send(page, "Website for my shop with a home page, a menu page and a contact form. Budget is ₹15,000. Launch by 5 March 2027.");
+  await page.getByRole("tab", { name: "Scope" }).click();
+  await page.getByLabel("When and how did the client approve this scope?").fill("Email from Asha");
+  await page.getByRole("button", { name: "Save the approved scope" }).click();
+  await page.getByRole("button", { name: "Simulator" }).click();
+  const form = page.getByRole("form", { name: "What if" });
+  const sim = page.getByRole("region", { name: "Simulation", exact: true });
+  const count = page.locator(".count");
+  const start = await count.innerText();
+
+  await form.getByLabel("What if…").selectOption("pages");
+  await form.getByLabel(/^Page names/).fill("Home, Menu, Gallery");
+  await form.getByRole("button", { name: "Simulate" }).click();
+  await expect(sim).toContainText("Nothing in your project has changed");
+  await expect(sim).toContainText("The number goes up from 2 to 3.");
+  await expect(page.getByRole("region", { name: "Affected acceptance criteria" })).toContainText("Gallery page");
+  await expect(page.getByRole("region", { name: "Affected scope items" })).toContainText("Would change: Pages");
+  // It survives a look at another tab, and the brief knows nothing about it.
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.locator(".page")).not.toContainText("Gallery");
+  await page.getByRole("tab", { name: "Scope" }).click();
+  await page.getByRole("button", { name: "Simulator" }).click();
+  await page.getByRole("button", { name: "Discard" }).click();
+  await expect(sim).toHaveCount(0);
+  expect(await count.innerText()).toBe(start);
+
+  // Unclear wording can't become a request.
+  await form.getByLabel("What if…").selectOption("feature");
+  await form.getByLabel("What should people be able to do?").fill("A modern gallery");
+  await form.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByRole("button", { name: "Turn into a change request" })).toBeDisabled();
+  await sim.getByRole("button", { name: /^Remove from the simulation/ }).click();
+  await form.getByLabel("What should people be able to do?").fill("Photo gallery");
+  await form.getByRole("button", { name: "Simulate" }).click();
+  await form.getByLabel("What if…").selectOption("deadline");
+  await form.getByLabel("New date").fill("2027-04-01");
+  await form.getByRole("button", { name: "Add to the simulation" }).click();
+  await page.getByRole("button", { name: "Copy summary" }).click();
+  expect(await clipboard(page)).toContain("Should we change “5 March 2027” to “1 April 2027”?");
+  await page.getByRole("button", { name: "Turn into a change request" }).click();
+
+  const card = page.getByRole("listitem", { name: "Change request CR-001" });
+  await expect(card).toContainText("Not sent yet");
+  expect(await count.innerText()).toBe(start);
+  await card.getByRole("button", { name: "I sent it" }).click();
+  await card.getByRole("button", { name: "Client approved" }).click();
+  await card.getByLabel("When and how did the client answer?").fill("Call on Friday");
+  await card.getByRole("button", { name: "Save" }).click();
+  expect(await count.innerText()).toBe(start);
+  await card.getByRole("button", { name: "Put it in the project" }).click();
+  await expect(card).toContainText("In the project");
+  expect(await count.innerText()).not.toBe(start);
+
+  // ScopeGuard knows that both sides agreed. The old version is still there.
+  await page.getByRole("button", { name: "Changes", exact: true }).click();
+  await page.getByRole("button", { name: "Save version 2 with 2 approved changes" }).click();
+  await expect(page.getByText("Everything matches version 2 of the scope.")).toBeVisible();
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.locator(".page")).toContainText("Photo gallery");
+  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("button", { name: "Changes", exact: true }).click();
+  await expect(page.locator(".page")).toContainText("Change request CR-001, approved by the client: Call on Friday.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});

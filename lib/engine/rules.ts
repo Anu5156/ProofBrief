@@ -1,6 +1,6 @@
 import { explain, findVague } from "./ambiguity";
 import type { DecisionId } from "./checklist";
-import { AMOUNT, FULL_DATE, LOOSE_DATE, MONEY_TALK, NEGATION, TAKE_OUT } from "./lexicon";
+import { AMOUNT, FULL_DATE, LOOSE_DATE, MONEY_TALK, NEGATION, TAKE_OUT, WAY } from "./lexicon";
 import { ask, ASK_ABOUT, type AskAbout } from "./phrases";
 import { clauseAround, sentenceCase } from "./text";
 import type { Candidate, Context } from "./types";
@@ -45,6 +45,16 @@ const CHOICES: [RegExp, string, AskAbout][] = [
   [/\b(book|reserv|appointment)/i, "This could mean instant booking or a request that someone confirms.", "book"],
   [/\b(login|log in|sign up|account|register)/i, "The request doesn't say who gets an account or what they can do.", "account"],
 ];
+/** "by card and UPI", right after "pay online". It answers the question about ways to pay. */
+const WAYS = new RegExp(`^\\s+(?:by|with|using|via|through)\\s+(?:${WAY})\\b(?:\\s*(?:,|and|or|&|/)\\s*(?:${WAY})\\b)*`, "i");
+const ways = (r: string, end: number, c: (typeof CHOICES)[number] | undefined): string => (c?.[2] === "pay" ? (WAYS.exec(r.slice(end))?.[0] ?? "") : "");
+/** What is still open in the name of a feature, for wording that the user types. Empty if the words settle it. */
+export function openChoice(text: string): string {
+  const c = CHOICES.find(([p]) => p.test(text));
+  if (!c) return "";
+  const settled = { order: new RegExp(`\\b(?:${WAY})\\b|enquir|inquir|confirm`, "i"), pay: new RegExp(`\\b(?:${WAY})\\b`, "i"), book: /instant|at once|right away|automatic|confirm|request/i, account: /customer|client|admin|staff|owner|member|student|visitor|everyone/i }[c[2] as "order" | "pay" | "book" | "account"];
+  return settled?.test(text) ? "" : c[1];
+}
 const choice = (text: string) => CHOICES.find(([p]) => p.test(text));
 
 function project(r: string): Found[] {
@@ -141,6 +151,11 @@ function features(r: string): Found[] {
   const who = /\b(?:people|customers|users|visitors|clients|guests|students|members|they)\s+(?:should|must|can|could|will|need to)\s+(?:be able to\s+)?((?:(?!(?:and|but|so|then|from|on|with)\b)[\p{L}-]+)(?:\s+(?!(?:and|but|so|then|from|on|with|online|asap|when|if|by)\b)[\p{L}-]+){0,3}(?:\s+online\b)?)/giu;
   for (const m of r.matchAll(who)) {
     const c = choice(m[1]);
+    const how = ways(r, m.index + m[0].length, c);
+    if (how) {
+      out.push(make("features", m[0] + how, { field: sentenceCase(m[1]), value: sentenceCase(m[1] + how), about: ["pay", ""] }));
+      continue;
+    }
     out.push(make("features", m[0], c
       ? { field: sentenceCase(m[1]), clear: false, reason: c[1], about: [c[2], ""] }
       : { field: sentenceCase(m[1]), value: sentenceCase(m[1]), about: ["feature", m[1]] }));
@@ -161,6 +176,11 @@ function features(r: string): Found[] {
     const said = r.indexOf(name) < m.index ? clauseAround(r, m.index, m.index + name.length).trim() : name;
     const quote = said.length <= 90 ? said : name;
     const c = choice(name);
+    const how = ways(r, m.index + name.length, c);
+    if (how) {
+      out.push(make("features", name + how, { field: sentenceCase(name), value: sentenceCase(name + how), about: ["pay", ""] }));
+      continue;
+    }
     out.push(make("features", quote, c
       ? { field: sentenceCase(name), clear: false, reason: c[1], about: [c[2], ""] }
       : { field: sentenceCase(name), value: sentenceCase(name), about: ["feature", name] }));

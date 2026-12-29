@@ -183,3 +183,17 @@ My sister will approve the design. It is done when bookings work on phones. Send
     expect(lost).toEqual(["deliverables", "testing", "constraints"]);
   });
 });
+
+describe("ways to pay", () => {
+  const pay = (text: string) => buildAnalysis({ messages: [{ id: "m1", text }], category: "website", type: "", language: "en" }, null).points.filter((p) => p.decision === "features" && p.quote);
+  it("are clear when the client names them, and unclear when not", () => {
+    for (const text of ["Website for my shop. Customers should pay online by card and UPI.", "Website for my shop with online payment by UPI, card or net banking."]) {
+      const [p, ...more] = pay(text);
+      expect(p.status, text).toBe("confirmed");
+      expect(p.value.toLowerCase()).toContain("upi");
+      expect(more).toEqual([]);
+    }
+    expect(pay("Website for my shop. Customers should pay online with Razorpay.")[0].status).toBe("unclear");
+    expect(pay("Website for my shop. Customers should pay online by Friday.")[0].status).toBe("unclear");
+  });
+});

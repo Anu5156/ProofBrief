@@ -107,7 +107,7 @@ export function findRisks({ dependencies: d, deliverables, delivery, scope, chan
       add(n.key, p, {
         category: clash ? "conflict" : rule.category, severity,
         because: `${clash ? "The client gave answers that can't both be true." : kind}${held.length ? ` It holds up ${held.join(", ")}.` : ""}`,
-        title: clash ? `Two different answers: ${small(p.field)}` : rule.title(p.field, p.status === "missing"),
+        title: clash ? `Two different answers: ${small(p.field)}` : rule.title(p.field, p.status === "missing" && !p.proposal),
         why: `${p.reason} ${impact.why}`.trim(),
         actions: clash ? ["Ask the client which answer counts. Don't pick one yourself."] : [rule.action],
         fix: clash ? { do: "review", pointId: p.id } : { do: "ask", pointId: p.id },

@@ -149,6 +149,23 @@ It reads what is written. It can't know that a budget is too small for the work.
 - The client has no account here. The user records their answer. Versions are lost when the page is closed, so download
   the report or the JSON.
 
+### Agreement simulator
+
+`lib/simulate.ts` answers "what if?" on a copy of the project. Open it under Scope, Simulator.
+
+1. The user picks one or more changes: add or remove a feature or deliverable, change the pages, the deadline or anything else.
+2. The copy goes through the same code as the real project: delivery plan, dependencies, risks, readiness and ScopeGuard.
+   The screen shows both results side by side, with every requirement, link, criterion and scope item that is touched.
+3. The user discards it, or turns it into a numbered change request (CR-001).
+4. The request changes nothing either. The user sends it, records the client's answer with when and how, and only an approved
+   request can be put in the project. ScopeGuard then offers the next version. Earlier versions never change.
+
+- New wording goes through the same checks as the client's words. "A modern gallery" isn't clear, so it can't become a request.
+- After an approved request, the point is "Reported by you", because the proof is the user's record, not a quote.
+- If the project has changed since the request was written, it has to be simulated again.
+- It can't say how many days or how much money a change costs. Only the user writes that.
+- An open simulation is never in the brief or the downloads. Change requests are in the JSON.
+
 ### ProofGraph
 
 `lib/graph.ts` joins everything the other parts recorded. Each requirement has a number (REQ-001) that is never reused.
