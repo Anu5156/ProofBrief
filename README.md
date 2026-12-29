@@ -1,53 +1,178 @@
+![ProofBrief turns a client's message into confirmed, unclear and missing points](docs/images/cover.png)
+
 # ProofBrief
- 
-**Turn vague project requests into clear briefs.**
- 
+
+**Turns a vague client request into a clear brief, with proof for every detail.**
+
+![Next.js 16](https://img.shields.io/badge/Next.js-16-0b1430) ![React 19](https://img.shields.io/badge/React-19-0b1430) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-0b1430) ![Gemini](https://img.shields.io/badge/AI-Gemini-0b1430) ![No database](https://img.shields.io/badge/database-none-0b1430)
+
 ProofBrief is Team Shaurya's entry for the BriefReady problem statement in the We Code Coders hackathon.
- 
-> **Status:** planning (Round 1). There is no working code in this repository yet.
- 
+
+> **Status:** working app. It has been tested with a stand-in for Gemini, not yet with the real API.
+
+[See it](#see-it) · [How it works](#how-it-works) · [Run it](#run-it) · [Tests](#tests) · [Limits](#known-limits) · [Team](#team-shaurya)
+
 ## The problem
- 
+
 Project requests often arrive as a line or two, such as "I need a website for my shop, something modern." The scope, deadline, budget and definition of "done" are left unsaid, and the gaps tend to surface only after work has started.
- 
+
+An AI can write a brief from that line. It may also invent a deadline that the client never gave.
+
 ## The idea
- 
-ProofBrief takes a vague request and turns it into a clear brief that both the client and the person doing the work can read and agree on.
- 
-## Features
- 
-<!-- TODO: list the features from the Round 1 plan. Mark each one as planned or done. -->
- 
-- [ ] TODO
- 
-## Tech stack
- 
-<!-- TODO: fill in once decided. -->
- 
-| Layer | Choice |
+
+**No quote, no confirmation.** AI may suggest a detail, but plain code decides if the client really said it.
+
+| The client writes | A typical AI brief might say | ProofBrief says |
+| --- | --- | --- |
+| "Budget is ₹15,000" | Budget: ₹15,000 | **Confirmed**, with the quote |
+| "a modern website" | Clean, minimal design | **Unclear.** Modern in which way? |
+| "need it ASAP" | Deadline: 2 weeks | **Unclear.** ASAP is not a date |
+| nothing about pages | Home, About, Contact | **Missing.** Ask the client |
+
+## See it
+
+These are screens from the app, using our own rules without AI. That is why it says "Not checked" instead of "Missing".
+
+### Every detail is tied to the client's words
+
+Click a point and a line leads to the exact phrase. Vague words are explained, not guessed.
+
+![The client's message on the left, and confirmed and unclear points on the right](docs/images/review.png)
+
+### It writes the questions for you
+
+Up to five, the ones that block the work first, as a WhatsApp message or an email. Paste the reply, and it shows which questions were answered.
+
+![A ready WhatsApp message with five questions](docs/images/message.png)
+
+### It notices when the client contradicts themselves
+
+"Actually, make it ₹25,000" is a change. A second budget with no explanation is a conflict, so ProofBrief shows both and asks.
+
+![Two different budgets shown side by side, each with its own message](docs/images/conflict.png)
+
+### ScopeGuard compares new requests with the agreed scope
+
+It shows what is different. It never says that money is owed or that anybody broke an agreement. A change counts only when both sides approve it.
+
+![The approved deadline next to the new one, with buttons to accept, reject or ask](docs/images/scope.png)
+
+### ProofGraph shows where everything came from
+
+Every requirement has its own number and links to its message, questions, deliverables, criteria, changes and approvals. Broken links are found automatically.
+
+![A graph from messages to requirements to deliverables and approvals](docs/images/graph.png)
+
+## How it works
+
+```mermaid
+flowchart LR
+  M["Client's messages"] --> G["Gemini suggests<br/>details and quotes"]
+  M --> R["Our own rules<br/>find the obvious ones"]
+  G --> E{"Evidence checks<br/>plain code"}
+  R --> E
+  E -->|"quote is real,<br/>clear and complete"| C["Confirmed"]
+  E -->|"vague, undecided<br/>or contradicting"| U["Unclear"]
+  E -->|"nobody said it"| X["Missing"]
+  E -->|"quote was invented"| D["Left out"]
+  C --> B["Brief, scope<br/>and delivery plan"]
+  U --> Q["Questions<br/>for the client"]
+  X --> Q
+  Q -->|"client replies"| M
+```
+
+Four checks decide the label, and the same input always gives the same result:
+
+1. **Is the quote really in the message?** If not, the suggestion is left out.
+2. **Does the quote support the detail?** If the AI added something, the point is Unclear.
+3. **Is the wording definite?** "Modern", "maybe" and two different budgets are not.
+4. **Is anything left out?** Decisions that nobody mentioned are Missing.
+
+If Gemini fails, the app retries once and then carries on with our own rules. It says so on the screen.
+
+More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
+
+## What is inside
+
+| Tab | What it does |
 | --- | --- |
-| Frontend | TODO |
-| Backend | TODO |
-| AI / model | TODO |
-| Database | TODO |
- 
-## Getting started
- 
+| **Review** | Points next to the client's words, with filters, search and conflicts |
+| **Brief** | 16 editable sections. Our own ideas stay under Assumptions. Copy, PDF or JSON |
+| **Questions** | Critical, Important and Optional questions, messages and replies |
+| **Scope** | ScopeGuard: approved versions, changes and a report |
+| **Delivery** | Acceptance criteria, tests, tasks and handover checklists |
+| **Graph** | ProofGraph: the full trace of every requirement, with a CSV download |
+| **History** | What each message changed, and a comparison of any two moments |
+
+It reads English best. It also knows common phrases in Hindi and Kannada, and can write its questions in all three.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer.
+
 ```bash
 git clone https://github.com/Anu5156/ProofBrief.git
 cd ProofBrief
+npm install
+npm run dev
 ```
- 
-<!-- TODO: add install, environment variable and run commands once there is code. -->
- 
+
+Open http://localhost:3000, choose the **Bakery** example and press **Check this request**. It works without a key.
+
+**To switch on Gemini:** get a key at https://aistudio.google.com/apikey, copy `.env.example` to `.env.local`, and put the key after `GEMINI_API_KEY=`. Then start the app again. Git ignores `.env.local`. Never commit a key.
+
+## Tests
+
+```bash
+npm run typecheck
+npm test                          # 474 tests of the rules
+npx playwright install chromium   # the first time only
+npm run e2e                       # 90 browser tests, laptop and phone
+```
+
+The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
+
+## Project structure
+
+```text
+app/          Page, styles and one API route: POST /api/analyze
+components/   The screens
+lib/engine/   Reading and checking: evidence, rules, Gemini, vague words, contradictions
+lib/          One file for each part: brief, questions, reply, scope, delivery, graph
+tests/        Tests of the rules
+e2e/          Browser tests and the stand-in for Gemini
+```
+
+To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidence.ts).
+
+| Layer | Choice |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript, plain CSS |
+| Backend | One Next.js route, with every answer checked by Zod |
+| AI | Google Gemini, with our own rules as a fallback |
+| Database | None. Nothing is stored |
+| Tests | Vitest and Playwright |
+
+## Known limits
+
+- It proves that the client **wrote** something, not that we understood it. The user has the final say.
+- Our own rules know common phrases only. Without Gemini, unusual wording is missed.
+- Hindi and Kannada lines were drafted with AI, and a fluent speaker still has to check them.
+- Nothing is saved. Closing the page loses the project, so download the brief first.
+- The client has no login. The user records what the client approved, and when.
+- On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
+
 ## Roadmap
- 
-- [ ] Round 1: plan
-- [ ] Round 2: TODO
-- [ ] Round 3: TODO
- 
+
+- [x] Round 1: plan
+- [x] Working app with tests
+- [ ] Test with the real Gemini API
+- [ ] Put it online
+- [ ] Try it with real freelancers and clients
+
 ## Team Shaurya
- 
-- Anushka Acharya (team leader), [@Anu5156](https://github.com/Anu5156)
-- V Rohith [@RockyRohith](https://github.com/RockyRohith12)
- 
+
+- **Anushka Acharya**, team leader, [@Anu5156](https://github.com/Anu5156)
+- **V Rohith**, [@RockyRohith12](https://github.com/RockyRohith12)
+
+

@@ -1,0 +1,503 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { analyze } from "@/lib/api";
+import { addRequirement, buildBrief, SECTION_IDS, type BriefInput, type NewRequirement, type SectionId } from "@/lib/brief";
+import { buildDelivery, NO_WORK, type Work } from "@/lib/delivery";
+import { guessId, link, linkNumbered, readTurns, type Effect, type Round } from "@/lib/conversation";
+import { reportOn } from "@/lib/reply";
+import { buildGraph, giveIds, type Ids } from "@/lib/graph";
+import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
+import { briefJson, download } from "@/lib/export";
+import { detectLanguage, LANGUAGES } from "@/lib/language";
+import { compare, describeChange, firstLabels, type Entry } from "@/lib/history";
+import { deliverablesOf, editValue, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
+import { buildQuestions, listText, pick, type Choice } from "@/lib/questions";
+import { CATEGORIES, detectCategory, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
+import type { Analysis, Quote } from "@/lib/schema";
+import { BriefTab } from "./BriefTab";
+import { GraphTab } from "./GraphTab";
+import { ScopeTab } from "./ScopeTab";
+import { DeliveryTab } from "./DeliveryTab";
+import { CopyButton } from "./CopyButton";
+import { Dialog } from "./Dialog";
+import { DetailsFields, type Details } from "./Fields";
+import { Gem } from "./Gem";
+import { Logo } from "./Logo";
+import { NAMES } from "./names";
+import { HistoryTab } from "./HistoryTab";
+import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
+import { ReviewTab } from "./ReviewTab";
+
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Graph", "History"] as const;
+type Tab = (typeof TABS)[number];
+
+type Props = { project: Project; analysis: Analysis; onClose: () => void };
+
+export function ReviewScreen(props: Props) {
+  const { onClose } = props;
+  const [project, setProject] = useState(props.project);
+  const [analysis, setAnalysis] = useState(props.analysis);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [points, setPoints] = useState<EditablePoint[]>(() => analysis.points.map(toEditable));
+  const [deliverables, setDeliverables] = useState<Deliverable[]>(() => deliverablesOf(analysis.points));
+  const [history, setHistory] = useState<Entry[]>(() => {
+    const at = localNow();
+    const n = analysis.points.filter((p) => p.status === "confirmed").length;
+    return [
+      { at, who: "ProofBrief", point: null, text: `First check: ${n} of ${analysis.points.length} points confirmed.` },
+      ...firstLabels(analysis.points, at),
+    ];
+  });
+  /** null while the generated overview is used. */
+  const [overview, setOverview] = useState<string | null>(null);
+  const [order, setOrder] = useState<SectionId[]>(SECTION_IDS);
+  /** Criteria, tests and checklists: only what the user did. The rest is written from the points. */
+  const [work, setWork] = useState<Work>(NO_WORK);
+  /** Questions the user ticked, unticked or removed. */
+  const [choices, setChoices] = useState<Record<string, Choice>>({});
+  const [rounds, setRounds] = useState<Round[]>([]);
+  /** Matches between a reply and a question that the user rejected. */
+  /** Requirement numbers. They only ever grow, so REQ-004 always means the same thing. */
+  const [given, setGiven] = useState<Ids>(() => giveIds({}, points));
+  const [scope, setScope] = useState<Scope>(NO_SCOPE);
+  const [wrong, setWrong] = useState<string[]>([]);
+  const [letter, setLetter] = useState<Letter>(NEW_LETTER);
+  const [tab, setTab] = useState<Tab>("Review");
+  const [selectedId, setSelectedId] = useState(() => (openQuestions(points)[0] ?? points[0])?.id ?? "");
+  /** Goes up each time a point is picked in the strip, even if it was already the selected one. */
+  const [picked, setPicked] = useState(0);
+  const [leaving, setLeaving] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // Six tabs don't fit on a small phone, so keep the open one in sight.
+  useEffect(() => {
+    document.getElementById(`tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+
+  const update = (id: string, change: (p: EditablePoint) => EditablePoint) =>
+    setPoints((all) => all.map((p) => (p.id === id ? change(p) : p)));
+
+  /** Every change to a label or a value goes through here, so it is always written down. */
+  const act = (id: string, change: (p: EditablePoint) => EditablePoint) => {
+    const before = points.find((p) => p.id === id);
+    if (!before) return;
+    const after = change(before);
+    const text = describeChange(before, after);
+    if (!text) return;
+    update(id, () => after);
+    setHistory((h) => [...h, { at: localNow(), who: "You", point: keyOf(after.original), text }]);
+  };
+
+  const log = (text: string, point: string | null = null) => setHistory((h) => [...h, { at: localNow(), who: "You", point, text }]);
+
+  function setRemoved(id: string, removed: boolean) {
+    const p = points.find((x) => x.id === id);
+    if (!p) return;
+    update(id, (x) => ({ ...x, removed }));
+    log(`${p.field}: ${removed ? "removed from the brief" : "put back in the brief"}.${removed && p.quote ? ` Proof: “${p.quote.text}”.` : ""}`, keyOf(p.original));
+  }
+
+  function add(r: NewRequirement) {
+    const p = addRequirement(r, `${Date.now()}`, questionLanguage, category);
+    if (!p) return;
+    setPoints((all) => [...all, p]);
+    log(p.status === "confirmed" ? `${p.field}: you added “${p.value}”. Reported by you. Reason: ${p.note}` : `${p.field}: you suggested “${p.proposal}”. The client hasn't agreed yet.`, keyOf(p.original));
+  }
+
+  /** What the user removed from the brief is left out everywhere. */
+  const live = points.filter((p) => !p.removed);
+
+  // A checklist item stays only while the point it came from is Confirmed.
+  const confirmed = new Set(live.filter((p) => p.status === "confirmed").map((p) => p.id));
+  const shown = deliverables.filter((d) => d.pointId === null || confirmed.has(d.pointId));
+  const notChecked = analysis.mode !== "full";
+  const nothingFound = analysis.points.every((p) => p.quote === null);
+
+  const allText = project.messages.map((m) => m.text).join("\n");
+  const language = detectLanguage(allText);
+  const questionLanguage = project.language === "auto" ? language.main : project.language;
+  const questions = buildQuestions(live, questionLanguage);
+  const chosen = pick(questions, choices);
+  const category = resolveCategory(project.category, project.messages);
+  const suggested = live.find((p) => p.decision === "project" && p.status === "confirmed")?.value || "Untitled project";
+  const title = project.title.trim() || suggested;
+
+  const delivery = buildDelivery({ points: live, deliverables: shown, category, work });
+  const version = scope.versions.at(-1);
+  const changes = version ? findChanges(version, { points, deliverables: shown, delivery }) : [];
+  const pending = changes.filter((c) => c.kind !== "settled" && c.kind !== "removed" && standing(c, scope.answers[c.id]) !== "approved")
+    .map((c) => ({ name: c.field, value: `${c.after}${standing(c, scope.answers[c.id]) === "declined" ? " (not part of the scope)" : ""}` }));
+  const input: BriefInput = { title, projectId: project.id, category, points, deliverables: shown, messages: project.messages, overview, order, pending };
+
+  const ids = giveIds(given, points);
+  useEffect(() => {
+    if (ids !== given) setGiven((g) => giveIds(g, points));
+  });
+
+  // Write down every difference once, the first time it shows up.
+  const unseen = changes.filter((c) => !scope.seen.includes(c.id));
+  useEffect(() => {
+    if (!unseen.length || busy) return;
+    const at = localNow();
+    setScope((s) => {
+      const fresh = unseen.filter((c) => !s.seen.includes(c.id));
+      return fresh.length ? { ...s, seen: [...s.seen, ...fresh.map((c) => c.id)], events: [...s.events, ...fresh.map((c) => ({ at, who: "ScopeGuard" as const, text: `Found a difference. ${sentence(c)}.` }))] } : s;
+    });
+  });
+
+  const show = (id: string) => {
+    setSelectedId(id);
+    setTab("Review");
+  };
+
+  /** Also points that went away because their only reading was rejected, so that can be undone. */
+  const readable = points.filter((p) => !p.removed || p.rejected.length > 0);
+  const turns = readTurns(project.messages, readable, rounds, wrong);
+
+  /** Rejects every reading of the same words, or accepts them again. */
+  function reject(e: Effect, on: boolean) {
+    const id = stepId(e);
+    const hit = (p: EditablePoint) => p.original.trail.some((s) => stepId(s) === id) && (p.origin === "client" || p.rejected.includes(id));
+    const after = points.map((p) => (hit(p) ? withoutSteps(p, on ? [...new Set([...p.rejected, id])] : p.rejected.filter((x) => x !== id)) : p));
+    setDeliverables((d) => mergeDeliverables(d, points, after));
+    setPoints(after);
+    const n = turns.find((t) => t.message.id === e.messageId)?.number;
+    for (const p of after.filter((x) => hit(x))) log(on ? `${p.field}: you rejected our reading of “${e.words}” in message ${n}.` : `${p.field}: you accepted our reading of “${e.words}” in message ${n} again.`, keyOf(p.original));
+  }
+  function wrongMatch(p: EditablePoint, messageId: string) {
+    setWrong((w) => [...new Set([...w, guessId(p, messageId)])]);
+    if (p.origin === "answered") act(p.id, (x) => relabel(x, { to: "original" }));
+    log(`${p.field}: you said that message ${turns.find((t) => t.message.id === messageId)?.number} doesn't answer this question.`, keyOf(p.original));
+  }
+  const answer = (id: string, value: string, words: Quote, n: number) => act(id, (p) => link(p, value, words, n));
+
+  /** Checks the changed project again and keeps the user's edits. Nothing changes if it fails. */
+  async function recheck(next: Project, cause: string) {
+    setBusy(true);
+    try {
+      const last = rounds.at(-1);
+      const fresh = await analyze(next, last?.items.map(({ decision, text }) => ({ decision, text: text.slice(0, 300) })));
+      const merge = (now: EditablePoint[]) => linkNumbered(next.messages, mergeEdits(now, fresh.points, next.messages), rounds, wrong);
+      const { points: merged, done } = merge(points);
+      // Read the latest state, because the user may have typed while we waited.
+      setDeliverables((d) => mergeDeliverables(d, points, merged));
+      setPoints((now) => merge(now).points);
+      setAnalysis(fresh);
+      setHistory((h) => [...h, ...compare(analysis.points, fresh.points, cause, localNow()), ...done.filter((x) => !points.some((p) => p.origin === "answered" && keyOf(p.original) === keyOf(x.point.original))).map((x): Entry => ({ at: localNow(), who: "ProofBrief", point: keyOf(x.point.original), text: `${x.point.field}: message ${x.number} answers your question. Now Confirmed as “${x.point.value}”. Proof: “${x.words}”.` }))]);
+      setProject((now) => ({ ...next, title: next.title === project.title ? now.title : next.title }));
+      const first = openQuestions(fresh.points.map(toEditable))[0] ?? fresh.points[0];
+      setSelectedId((id) => (fresh.points.some((p) => p.id === id) ? id : (first?.id ?? "")));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+
+  function changeMessages(messages: Message[]) {
+    const gone = project.messages.find((m) => !messages.includes(m));
+    const added = messages.find((m) => !project.messages.includes(m));
+    const numberIn = (list: Message[], m: Message) => inOrder(list).findIndex((x) => x.id === m.id) + 1;
+    const cause = gone
+      ? `Removed message ${numberIn(project.messages, gone)} (${SOURCES[gone.source].toLowerCase()}).`
+      : added ? `Added message ${numberIn(messages, added)} (${SOURCES[added.source].toLowerCase()}).` : "Changed the messages.";
+    return recheck({ ...project, messages }, cause);
+  }
+
+  function onTabKey(e: KeyboardEvent) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length];
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  }
+
+  return (
+    <>
+      <header className="bar">
+        <Logo />
+        <div className="tabs" role="tablist" aria-label="Result" onKeyDown={onTabKey}>
+          {TABS.map((t) => (
+            <button
+              key={t}
+              id={`tab-${t}`}
+              role="tab"
+              type="button"
+              aria-selected={tab === t}
+              aria-controls="panel"
+              tabIndex={tab === t ? 0 : -1}
+              onClick={() => setTab(t)}
+            >
+              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Questions" ? `Questions (${questions.length})` : t}
+            </button>
+          ))}
+        </div>
+        <button
+          className="btn ghost"
+          type="button"
+          // The first press asks, the second press clears the edits.
+          onClick={() => (leaving ? onClose() : setLeaving(true))}
+          onBlur={() => setLeaving(false)}
+        >
+          {leaving ? "Discard this brief?" : "New request"}
+        </button>
+      </header>
+
+      <main>
+        <h1 className="sr-only" ref={heading} tabIndex={-1}>Your request, checked</h1>
+        <div className="project">
+          <input
+            className="title"
+            aria-label="Project title"
+            maxLength={80}
+            value={project.title}
+            placeholder={suggested}
+            onChange={(e) => setProject((p) => ({ ...p, title: e.target.value }))}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+          />
+          <p>
+            <span className="pid">{project.id}</span>
+            <span>{project.type || CATEGORIES[category].name}</span>
+            <span>{project.language === "auto" ? language.label : LANGUAGES[project.language]}</span>
+            <button className="link" type="button" disabled={busy} onClick={() => setEditing(true)}>Edit details</button>
+          </p>
+        </div>
+        <div className="summary">
+          <p className="count" role="status">
+            <span>{confirmed.size}</span> of {live.length} confirmed
+          </p>
+          <ul className="strip" aria-label="All points">
+            {live.map((p) => (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  title={`${p.field}: ${NAMES[p.status]}`}
+                  aria-label={`Go to ${p.field}, ${NAMES[p.status]}`}
+                  aria-current={tab === "Review" && p.id === selectedId ? "true" : undefined}
+                  onClick={() => {
+                    setTab("Review");
+                    setSelectedId(p.id);
+                    setPicked((n) => n + 1);
+                  }}
+                >
+                  <Gem key={p.status} status={p.status} size={22} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <CopyButton label="Copy questions" text={listText(chosen)} />
+        </div>
+
+        {analysis.mode === "partial" && (
+          <p className="notice">
+            <strong>The AI reader&apos;s answer was incomplete, so we kept only the good part.</strong>{" "}
+            Points under “Not checked” may be in the message. Read it yourself too.
+          </p>
+        )}
+        {analysis.mode === "rules-only" && (
+          <p className="notice">
+            <strong>The AI reader isn&apos;t available, so only our own rules ran.</strong> Points
+            under “Not checked” may be in the message. Read it yourself too.
+          </p>
+        )}
+        {nothingFound && (
+          <p className="notice">
+            <strong>We found no project details in this message.</strong> Check that you pasted the
+            whole request, or send the client these questions.
+          </p>
+        )}
+
+        {editing && (
+          <EditDetails
+            project={project}
+            busy={busy}
+            detected={{ category: detectCategory(allText), language: language.label }}
+            onCancel={() => setEditing(false)}
+            onSave={async (details) => {
+              const changed = (["category", "type", "language"] as const).some((k) => details[k] !== project[k]);
+              if (changed) await recheck({ ...project, ...details }, "Changed the project details.");
+              else setProject({ ...project, ...details });
+              setEditing(false);
+            }}
+          />
+        )}
+
+        <div id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+          {tab === "Review" && (
+            <ReviewTab
+              messages={project.messages}
+              busy={busy}
+              onMessages={changeMessages}
+              onCloseProject={onClose}
+              points={live}
+              selectedId={selectedId}
+              picked={picked}
+              notChecked={notChecked}
+              rejected={analysis.rejected}
+              history={history}
+              onSelect={setSelectedId}
+              onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
+              onResolve={(id, word, r) => act(id, (p) => resolveWord(p, word, r))}
+            />
+          )}
+          {tab === "Brief" && (
+            <BriefTab
+              {...input}
+              onDownload={() => {
+                const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
+                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids), null, 2), "application/json");
+              }}
+              onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
+              onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
+              onQuestion={(id, question) => update(id, (p) => ({ ...p, question }))}
+              onRemoved={setRemoved}
+              onAdd={add}
+              onOverview={(text) => {
+                setOverview(text);
+                log(text === null ? "Went back to the generated overview." : "Rewrote the overview.");
+              }}
+              onOrder={setOrder}
+              onDeliverables={setDeliverables}
+              onShow={show}
+            />
+          )}
+          {tab === "Scope" && (
+            <ScopeTab
+              {...{ scope, changes, title, busy }}
+              language={questionLanguage}
+              messages={project.messages}
+              ready={{ confirmed: live.filter((p) => p.status === "confirmed").map((p) => p.field), open: live.filter((p) => p.status !== "confirmed").map((p) => p.field) }}
+              onApproveScope={(note) => {
+                const at = localNow();
+                const first = { ...snapshot({ points, deliverables: shown, delivery }), number: 1, at, note, known: project.messages.map((m) => m.id), changes: [] };
+                setScope({ ...NO_SCOPE, versions: [first], events: [{ at, who: "You", text: `Saved version 1 of the scope. Approved: ${note}.` }] });
+                log(`You saved version 1 of the approved scope. ${note}`);
+              }}
+              onAnswer={(c, patch, text, who) => setScope((s) => ({
+                ...s,
+                answers: { ...s.answers, [c.id]: { ...s.answers[c.id], ...patch } },
+                events: text ? [...s.events, { at: localNow(), who, text: `${sentence(c)}: ${text}.`.replace(/\.\.$/, ".") }] : s.events,
+              }))}
+              onVersion={() => {
+                if (!version) return;
+                const at = localNow();
+                const note = [...new Set(changes.filter((c) => standing(c, scope.answers[c.id]) === "approved").map((c) => scope.answers[c.id].clientNote!))].join("; ");
+                const next = nextVersion(version, changes, scope.answers, at, note, project.messages.map((m) => m.id));
+                setScope((s) => ({ ...s, versions: [...s.versions, next], events: [...s.events, { at, who: "You", text: `Saved version ${next.number} of the scope. ${next.changes.join("; ")}.` }] }));
+                log(`You saved version ${next.number} of the approved scope: ${next.changes.join("; ")}.`);
+              }}
+              onMessage={(text) => changeMessages([...project.messages, newMessage(text)])}
+              onShow={show}
+            />
+          )}
+          {tab === "Delivery" && (
+            <DeliveryTab
+              title={title}
+              delivery={delivery}
+              onWork={setWork}
+              onLog={log}
+              onDeliverable={(id, done) => setDeliverables((all) => all.map((d) => (d.id === id ? { ...d, done } : d)))}
+              onShow={show}
+            />
+          )}
+          {tab === "Graph" && (
+            <GraphTab
+              graph={buildGraph({ points, messages: project.messages, rounds, deliverables: shown, delivery, scope, changes, history, ids })}
+              title={title}
+              projectId={project.id}
+              onShow={show}
+              onGo={(where, key) => {
+                const p = live.find((x) => keyOf(x.original) === key);
+                if (where === "review" && p) show(p.id);
+                else setTab(({ review: "Review", delivery: "Delivery", scope: "Scope", questions: "Questions" } as const)[where]);
+              }}
+            />
+          )}
+          {tab === "History" && (
+            <HistoryTab
+              entries={history}
+              turns={turns}
+              {...{ rounds, category }}
+              messages={project.messages}
+              points={live}
+              onShow={show}
+              onAnswer={answer}
+              onUnlink={wrongMatch}
+              onReject={reject}
+            />
+          )}
+          {tab === "Questions" && (
+            <QuestionsTab
+              {...{ questions, chosen, choices, title, letter }}
+              language={questionLanguage}
+              onLetter={(patch) => setLetter((l) => ({ ...l, ...patch }))}
+              onUpdate={update}
+              onChoose={(id, choice) => setChoices((c) => ({ ...c, [id]: choice }))}
+              onShow={show}
+              reply={{
+                reports: reportOn(rounds, turns, readable, questionLanguage, category),
+                open: openQuestions(live),
+                busy,
+                source: letter.channel === "email" ? "email" : "chat",
+                planFor: (id) => delivery.units.filter((u) => u.pointId === id).map((u) => u.name),
+                onReply: (m) => changeMessages([...project.messages, m]),
+                onShow: show,
+                onAnswer: answer,
+                onWrong: wrongMatch,
+                onReject: reject,
+                onNext: (list) => {
+                  const by = new Map(list.map((x) => [x.id, x.text]));
+                  setPoints((all) => all.map((p) => (by.has(p.id) ? { ...p, question: by.get(p.id)! } : p)));
+                  setChoices(Object.fromEntries(questions.map((q) => [q.id, by.has(q.point.id) ? "on" : "off"] as const)));
+                },
+              }}
+              onSent={() => {
+                const at = localNow();
+                setRounds((r) => [...r, { at, known: project.messages.map((m) => m.id), items: chosen.map((q) => ({ key: q.id, pointId: q.point.id, decision: q.point.decision, status: q.point.status, field: q.point.field, text: q.text })) }]);
+                log(`You sent ${chosen.length} ${chosen.length === 1 ? "question" : "questions"}: ${chosen.map((q) => q.point.field).join(", ")}.`);
+              }}
+            />
+          )}
+        </div>
+      </main>
+    </>
+  );
+}
+
+function EditDetails(props: {
+  project: Project;
+  busy: boolean;
+  detected: Parameters<typeof DetailsFields>[0]["detected"];
+  onSave: (d: Details) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { title, category, type, language } = props.project;
+  const [value, setValue] = useState<Details>({ title, category, type, language });
+  const [error, setError] = useState("");
+  return (
+    <Dialog title="Project details" onClose={props.onCancel}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setError("");
+          try {
+            await props.onSave(value);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "Something went wrong. Try again.");
+          }
+        }}
+      >
+        <DetailsFields value={value} detected={props.detected} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
+        <p className="soft">A new category or language checks the messages again. Your edits stay.</p>
+        <p className="error" role="alert">{error}</p>
+        <div className="actions">
+          <button className="btn" type="submit" disabled={props.busy}>{props.busy ? "Checking…" : "Save details"}</button>
+          <button className="btn quiet" type="button" disabled={props.busy} onClick={props.onCancel}>Cancel</button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
