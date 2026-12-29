@@ -190,6 +190,34 @@ It reads what is written. It can't know that a budget is too small for the work.
 - ProofBrief can't check if an outside service or account really works. It only knows what the user marked as ready.
 - These are fixed rules, not predictions. A short list doesn't mean that nothing can go wrong.
 
+### Readiness score
+
+`lib/readiness.ts` holds the whole formula. It is plain arithmetic: no AI, and the same project always gets the same score.
+The Formula view in the app is written from the same tables.
+
+| Part | Share | How it is counted |
+|---|---|---|
+| Deliverables | 15% | Points about pages, items, numbers and handover |
+| Functional requirements | 15% | Points about the project, features, services, quality and technology |
+| Deadline | 15% | The point about the deadline |
+| Responsibilities | 10% | Points about text, photos, accounts, tasks and who approves |
+| Acceptance criteria | 15% | Agreed 100, proposed 50, nothing to check 0. The definition of done counts as one more thing |
+| Dependencies | 10% | Free 100, waits for material or access 50, waits for an open decision 0 |
+| Contradictions | 10% | 100, minus 50 for each contradiction and 25 for each scope change that isn't settled |
+| Budget and other terms | 10% | Points about budget, payment, changes, look, limits, goals and testing |
+
+1. **One point:** 100 if the client wrote it, 80 if it rests on the user's word, 40 if unclear, 0 if missing or contradicting.
+   Critical decisions count three times, important ones twice, optional ones once.
+2. **The score** is the average of the parts with their shares, rounded down. A part that the project doesn't have is left out,
+   and the others grow to fill the gap.
+3. **Limits:** at most 59 with an open contradiction or a circle, and at most 79 with an open critical decision.
+
+- Each item shows how much it takes off. All of them together with the average make 100. A test checks this.
+- The score is worked out again after every reply, edit and scope version. The app lists each move and its cause.
+- We chose the numbers ourselves. They were not measured on real projects.
+- The score never says that a contract is complete. The notice is on the screen, in the report and in the JSON, and a test checks
+  that no level sounds like a legal go-ahead.
+
 ### Vague words
 
 `lib/engine/ambiguity.ts` holds the words, and for each one:

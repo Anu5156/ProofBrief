@@ -20,6 +20,7 @@ const RANK = Object.keys(SEVERITIES) as Severity[];
 export type Evidence = { text: string; /** Empty if this is not a quote. */ messageId: string };
 /** What the button on a risk does. */
 export type Fix = { do: "ask"; pointId: string } | { do: "review"; pointId: string } | { do: "ready"; needId: string } | { do: "go"; tab: "Delivery" | "Scope" | "Graph" };
+export const fixLabel = (f: Fix): string => (f.do === "ask" ? "Ask the client" : f.do === "ready" ? "It's ready now" : f.do === "review" ? "Open in the review" : `Open ${f.tab}`);
 export type Risk = {
   /** Stays the same while the cause is the same. */
   id: string;
@@ -67,6 +68,8 @@ const OPEN: Record<DecisionId, Rule> = {
   constraints: grows("Ask for the rules in writing."),
   revisions: { category: "growth", title: () => "There is no limit on changes", action: "Agree on a number of rounds, such as two." },
 };
+
+export const actionFor = (id: DecisionId): string => OPEN[id].action;
 
 const START: Record<Level, Severity> = { critical: "high", important: "medium", optional: "low" };
 const SEVERAL = /\b(?:and|both|team|board|committee|partners|everyone|all of)\b|[,&]/i;

@@ -6,7 +6,8 @@ import { guessId, link, linkNumbered, readTurns, type Effect, type Round } from 
 import { reportOn } from "@/lib/reply";
 import { addEdge, analyseDependencies, findEdges, NO_EDITS, putBackEdge, removeEdge, setReady, type Edits } from "@/lib/dependencies";
 import { buildGraph, giveIds, type Ids } from "@/lib/graph";
-import { choose, findRisks, listRisks, NO_RISKS, reopen, track, type RiskLog } from "@/lib/risks";
+import { measure, NO_MOVES, record, type Moves } from "@/lib/readiness";
+import { choose, findRisks, listRisks, NO_RISKS, reopen, track, type Fix, type RiskLog } from "@/lib/risks";
 import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
 import { briefJson, download } from "@/lib/export";
 import { detectLanguage, LANGUAGES } from "@/lib/language";
@@ -17,6 +18,7 @@ import { CATEGORIES, detectCategory, inOrder, localNow, newMessage, resolveCateg
 import type { Analysis, Quote } from "@/lib/schema";
 import { BriefTab } from "./BriefTab";
 import { GraphTab } from "./GraphTab";
+import { ReadinessTab } from "./ReadinessTab";
 import { RisksTab } from "./RisksTab";
 import { ScopeTab } from "./ScopeTab";
 import { DeliveryTab } from "./DeliveryTab";
@@ -30,7 +32,7 @@ import { HistoryTab } from "./HistoryTab";
 import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
 import { ReviewTab } from "./ReviewTab";
 
-const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"] as const;
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = { project: Project; analysis: Analysis; onClose: () => void };
@@ -66,6 +68,8 @@ export function ReviewScreen(props: Props) {
   const [edits, setEdits] = useState<Edits>(NO_EDITS);
   /** What the user decided about risks, and when each one came and went. */
   const [riskLog, setRiskLog] = useState<RiskLog>(NO_RISKS);
+  /** Each time the readiness score moved, and why. */
+  const [moves, setMoves] = useState<Moves>(NO_MOVES);
   const [scope, setScope] = useState<Scope>(NO_SCOPE);
   const [wrong, setWrong] = useState<string[]>([]);
   const [letter, setLetter] = useState<Letter>(NEW_LETTER);
@@ -163,10 +167,31 @@ export function ReviewScreen(props: Props) {
   });
   const riskList = listRisks(riskLog, risks);
 
+  const readiness = measure({ points, dependencies, delivery, scope, changes });
+  useEffect(() => {
+    if (!busy) setMoves((m) => record(m, readiness, { messages: project.messages.map((x) => x.id), versions: scope.versions.length, at: localNow() }));
+  });
+
   const nameOf = (key: string) => points.find((p) => keyOf(p.original) === key)?.field ?? "";
   const show = (id: string) => {
     setSelectedId(id);
     setTab("Review");
+  };
+
+  /** Does what a button on a risk or a score says. */
+  const doFix = (fix: Fix) => {
+    if (fix.do === "ready") setEdits((e) => setReady(e, fix.needId, true));
+    else if (fix.do === "review") show(fix.pointId);
+    else if (fix.do === "go") setTab(fix.tab);
+    else {
+      // Keep the other questions, but never more than five in all.
+      const mine = questions.find((q) => [q.point, ...q.also].some((p) => p.id === fix.pointId));
+      if (mine && !chosen.includes(mine)) {
+        const keep = [mine, ...chosen.slice(0, MOST - 1)];
+        setChoices((c) => ({ ...c, ...Object.fromEntries(questions.filter((q) => keep.includes(q) || c[q.id] !== "removed").map((q) => [q.id, keep.includes(q) ? "on" : "off"] as const)) }));
+      }
+      setTab("Questions");
+    }
   };
 
   /** Also points that went away because their only reading was rejected, so that can be undone. */
@@ -247,7 +272,7 @@ export function ReviewScreen(props: Props) {
               tabIndex={tab === t ? 0 : -1}
               onClick={() => setTab(t)}
             >
-              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Risks" ? `Risks (${riskList.filter((x) => x.state === "open").length})` : t === "Questions" ? `Questions (${questions.length})` : t}
+              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Risks" ? `Risks (${riskList.filter((x) => x.state === "open").length})` : t === "Readiness" ? `Readiness ${readiness.score}` : t === "Questions" ? `Questions (${questions.length})` : t}
             </button>
           ))}
         </div>
@@ -364,7 +389,7 @@ export function ReviewScreen(props: Props) {
               {...input}
               onDownload={() => {
                 const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
-                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList), null, 2), "application/json");
+                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList, readiness), null, 2), "application/json");
               }}
               onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
               onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
@@ -432,23 +457,11 @@ export function ReviewScreen(props: Props) {
                 setRiskLog((l) => reopen(l, risk.id));
                 log(`You opened a risk again: ${risk.title}.`, risk.key || null);
               }}
-              onFix={(fix) => {
-                if (fix.do === "ready") setEdits((e) => setReady(e, fix.needId, true));
-                else if (fix.do === "review") show(fix.pointId);
-                else if (fix.do === "go") setTab(fix.tab);
-                else {
-                  // Keep the other questions, but never more than five in all.
-                  const mine = questions.find((q) => [q.point, ...q.also].some((p) => p.id === fix.pointId));
-                  if (mine && !chosen.includes(mine)) {
-                    const keep = [mine, ...chosen.slice(0, MOST - 1)];
-                    setChoices((c) => ({ ...c, ...Object.fromEntries(questions.filter((q) => keep.includes(q) || c[q.id] !== "removed").map((q) => [q.id, keep.includes(q) ? "on" : "off"] as const)) }));
-                  }
-                  setTab("Questions");
-                }
-              }}
+              onFix={doFix}
               onShow={show}
             />
           )}
+          {tab === "Readiness" && <ReadinessTab readiness={readiness} moves={moves.list} title={title} onFix={doFix} />}
           {tab === "Graph" && (
             <GraphTab
               graph={buildGraph({ points, messages: project.messages, rounds, deliverables: shown, delivery, scope, changes, history, ids, edges: dependencies.edges })}

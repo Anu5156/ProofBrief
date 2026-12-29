@@ -171,7 +171,7 @@ test("starting over asks first, then clears the request", async ({ page }) => {
 
 test("the page never scrolls sideways", async ({ page }) => {
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
@@ -585,7 +585,7 @@ test("open points can't be checked, and checklists can be changed", async ({ pag
 test("fits a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // Nothing may stick out of the white sheet either.
@@ -925,4 +925,49 @@ test("risks: see the proof, decide with a reason, resolve, ask, and report", asy
   await page.getByRole("tab", { name: "History" }).click();
   await page.getByRole("button", { name: "Changes", exact: true }).click();
   await expect(page.locator(".page")).toContainText("You accepted a risk: There is no clear deadline.");
+});
+
+test("readiness: the score, its formula, and what moves it", async ({ page }) => {
+  await openExample(page);
+  const tab = page.getByRole("tab", { name: /^Readiness/ });
+  const score = async () => Number((await tab.innerText()).match(/\d+/)![0]);
+  const first = await score();
+  await tab.click();
+  const sheet = page.locator(".page");
+  await expect(sheet).toContainText("even 100 doesn't mean that a contract is complete, fair or binding");
+  await expect(page.getByRole("region", { name: "Score of each part" }).getByRole("listitem")).toHaveCount(8);
+  const lowers = page.getByRole("region", { name: "What lowers the score" });
+  await expect(lowers.getByRole("listitem").first()).toContainText("“ASAP” is not a date");
+  await page.getByRole("button", { name: "Formula", exact: true }).click();
+  await expect(sheet).toContainText("No AI is involved");
+  await expect(sheet).toContainText("Deadline 40 × 15%");
+
+  // A reply from the client moves the score, and so does a new contradiction.
+  await page.getByRole("tab", { name: "Review" }).click();
+  await addMessage(page, "Launch by 5 March 2027.");
+  await expect.poll(score).toBeGreaterThan(first);
+  const better = await score();
+  await tab.click();
+  await expect(page.getByRole("region", { name: "How the score moved" })).toContainText("New message from the client");
+  await expect(page.getByRole("region", { name: "How the score moved" })).toContainText("Deadline: 40 to 100");
+
+  // Save the scope, then approve a change together.
+  await page.getByRole("tab", { name: "Scope" }).click();
+  await page.getByLabel("When and how did the client approve this scope?").fill("Call with Asha");
+  await page.getByRole("button", { name: "Save the approved scope" }).click();
+  await page.getByLabel("Paste a new request from the client").fill("Please add a newsletter signup.");
+  await page.getByRole("button", { name: "Compare with the scope" }).click();
+  const change = page.locator(".change").first();
+  await change.getByRole("button", { name: "Accept" }).click();
+  const waiting = await score();
+  await change.getByRole("button", { name: "Client approved" }).click();
+  await change.getByLabel("When and how did the client answer?").fill("Email");
+  await change.getByRole("button", { name: "Save" }).click();
+  await expect.poll(score).toBeGreaterThan(waiting);
+  await page.getByRole("button", { name: /^Save version 2/ }).click();
+  await tab.click();
+  await expect(page.getByRole("region", { name: "How the score moved" })).toContainText("Scope version 2, with the approved changes");
+  expect(better).toBeGreaterThan(first);
+  await page.getByRole("button", { name: "Report", exact: true }).click();
+  await expect(page.getByRole("article", { name: "Readiness report" })).toContainText("It is not legal advice");
 });

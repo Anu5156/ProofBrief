@@ -4,6 +4,7 @@ import type { Brief } from "./brief";
 import type { Delivery } from "./delivery";
 import { NOTICE, standing, type Change, type Scope } from "./scope";
 import type { Dependencies } from "./dependencies";
+import { PARTS, READINESS_NOTICE, type Readiness } from "./readiness";
 import type { Listed } from "./risks";
 import { reqId, type Ids } from "./graph";
 import type { Entry } from "./history";
@@ -19,7 +20,7 @@ const sourceSchema = z.object({
   end: z.number().int().min(1),
 });
 export const briefSchema = z.object({
-  format: z.literal("proofbrief/11"),
+  format: z.literal("proofbrief/12"),
   project: z.object({ id: z.string(), title: z.string(), category: z.string(), type: z.string() }),
   requirements: z.array(
     z.object({
@@ -70,6 +71,12 @@ export const briefSchema = z.object({
     evidence: z.array(z.object({ text: z.string(), message: z.number().int().min(1).nullable() })), actions: z.array(z.string()),
     status: z.enum(["open", "accepted", "dismissed", "resolved"]), note: z.string().nullable(),
   })),
+  /** How clear the requirements are, by a fixed formula. Read `notice` before you use the number. */
+  readiness: z.object({
+    notice: z.string(), score: z.number().int().min(0).max(100), average: z.number().int(), limitedBecause: z.string().nullable(), meaning: z.string(),
+    parts: z.array(z.object({ name: z.string(), score: z.number().nullable(), sharePercent: z.number() })),
+    lowers: z.array(z.object({ name: z.string(), part: z.string(), takesOff: z.number(), why: z.string(), action: z.string() })),
+  }).nullable(),
   /** Null until the user saves an approved scope. */
   scope: z.object({
     notice: z.string(),
@@ -105,10 +112,11 @@ export function briefJson(
   ids: Ids = {},
   dependencies?: Dependencies,
   risks: Listed[] = [],
+  readiness?: Readiness,
 ): BriefJson {
   const number = new Map(inOrder(messages).map((m, i) => [m.id, i + 1]));
   return briefSchema.parse({
-    format: "proofbrief/11",
+    format: "proofbrief/12",
     project,
     requirements: points.map((p) => {
       const settled = p.status === "confirmed";
@@ -156,6 +164,11 @@ export function briefJson(
       evidence: x.risk.evidence.map((e) => ({ text: e.text, message: inOrder(messages).findIndex((m) => m.id === e.messageId) + 1 || null })), actions: x.risk.actions,
       status: x.state, note: x.note || x.how || null,
     })),
+    readiness: readiness ? {
+      notice: READINESS_NOTICE, score: readiness.score, average: readiness.average, limitedBecause: readiness.limit?.why ?? null, meaning: readiness.band,
+      parts: readiness.parts.map((p) => ({ name: PARTS[p.id].name, score: p.score, sharePercent: p.share })),
+      lowers: readiness.factors.map((f) => ({ name: f.name, part: PARTS[f.part].name, takesOff: f.costs, why: f.why, action: f.action })),
+    } : null,
     scope: scope?.versions.length
       ? {
           notice: NOTICE,

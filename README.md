@@ -102,6 +102,7 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 | **Scope** | ScopeGuard: approved versions, changes and a report |
 | **Delivery** | Acceptance criteria, tests, tasks and handover checklists |
 | **Risks** | What to check, how serious it is, the proof, and what to do. Accept or dismiss each one, with a report |
+| **Readiness** | A score for how clear the project is, with its formula and what to do next. It is not legal advice |
 | **Graph** | ProofGraph: the full trace of every requirement, what depends on what, and what to settle first |
 | **History** | What each message changed, and a comparison of any two moments |
 
@@ -126,9 +127,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 512 tests of the rules
+npm test                          # 527 tests of the rules
 npx playwright install chromium   # the first time only
-npm run e2e                       # 94 browser tests, laptop and phone
+npm run e2e                       # 96 browser tests, laptop and phone
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -139,7 +140,7 @@ The browser tests use a stand-in for Gemini that makes mistakes on purpose, such
 app/          Page, styles and one API route: POST /api/analyze
 components/   The screens
 lib/engine/   Reading and checking: evidence, rules, Gemini, vague words, contradictions
-lib/          One file for each part: brief, questions, reply, scope, delivery, graph, dependencies, risks
+lib/          One file for each part: brief, questions, reply, scope, delivery, graph, dependencies, risks, readiness
 tests/        Tests of the rules
 e2e/          Browser tests and the stand-in for Gemini
 ```

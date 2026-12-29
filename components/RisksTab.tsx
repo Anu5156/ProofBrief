@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { printAs } from "@/lib/print";
 import { inOrder, when, type Message } from "@/lib/project";
-import { CATEGORIES, RISK_NOTICE, riskReport, SEVERITIES, STATES, type Category, type Choice, type Fix, type Listed, type Risk, type State } from "@/lib/risks";
+import { CATEGORIES, fixLabel, RISK_NOTICE, riskReport, SEVERITIES, STATES, type Category, type Choice, type Fix, type Listed, type Risk, type State } from "@/lib/risks";
 import { reportText } from "@/lib/scope";
 import { CopyButton } from "./CopyButton";
 
@@ -14,8 +14,6 @@ type Props = {
   onFix: (f: Fix) => void;
   onShow: (pointId: string) => void;
 };
-
-const FIX = (f: Fix): string => (f.do === "ask" ? "Ask the client" : f.do === "ready" ? "It's ready now" : f.do === "review" ? "Open in the review" : `Open ${f.tab}`);
 
 export function RisksTab(props: Props) {
   const { list, title, messages } = props;
@@ -92,7 +90,7 @@ function Card({ x, numberOf, onChoose, onReopen, onFix, onShow }: Props & { x: L
       </dl>
       {state === "open" && !form && (
         <div className="origins" role="group" aria-label={`Decide about: ${r.title}`}>
-          <button className="btn" type="button" onClick={() => onFix(r.fix)}>{FIX(r.fix)}</button>
+          <button className="btn" type="button" onClick={() => onFix(r.fix)}>{fixLabel(r.fix)}</button>
           <button className="btn quiet" type="button" onClick={() => setForm("accepted")}>Accept the risk</button>
           <button className="btn quiet" type="button" onClick={() => setForm("dismissed")}>Dismiss</button>
         </div>

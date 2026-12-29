@@ -385,6 +385,42 @@ mark[data-faded] { background: none; border-bottom-color: rgb(20 30 60 / 0.25); 
 .trace div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 16px; }
 .trace dd { margin: 0 0 6px; white-space: pre-line; }
 
+/* Readiness */
+.score-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 32px; margin-top: 14px; }
+.score-top > div { flex: 1 1 260px; }
+.score-number { flex: none; color: var(--ink-soft); }
+.score-number span { color: var(--ink); font: 400 5rem/1 var(--display); font-variant-numeric: lining-nums; }
+.score-notice { margin: 18px 0 6px; padding: 14px 18px; border: 1px solid #8a96b3; border-radius: 10px; }
+.meters li { display: grid; grid-template-columns: 220px 1fr 44px; align-items: center; gap: 16px; padding: 7px 0; }
+.meters li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.meters li > .soft { grid-column: 2 / -1; grid-row: 1; margin: 0; padding-left: 0; text-align: left; }
+.track { height: 10px; border-radius: 5px; background: #e3e9f5; overflow: hidden; }
+.track i { display: block; height: 100%; border-radius: 5px; background: #2f6fd6; transition: width 0.6s var(--ease); }
+.meters li:has(> .soft) .track { display: none; }
+.factors li { display: flex; align-items: flex-start; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.factors .cost { flex: none; min-width: 52px; color: var(--ruby-ink); font-variant-numeric: tabular-nums; }
+.factors .grow { flex: 1; min-width: 0; padding: 0; }
+.factors .reason { display: block; }
+.factors .link { flex: none; min-height: 28px; padding: 0; }
+.moves li { display: flex; gap: 18px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.moves li > strong { min-width: 34px; font-variant-numeric: tabular-nums; }
+.moved { display: block; }
+.formula h3 { margin: 24px 0 6px; }
+.formula ol { margin: 10px 0; padding-left: 22px; list-style: decimal; }
+.formula ol li { padding: 3px 0; }
+.formula table { width: 100%; border-collapse: collapse; }
+.formula :is(th, td) { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.formula :is(table, .working) + p { margin-top: 12px; }
+.working { padding: 12px 16px; border-radius: 8px; background: #edf2fb; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .meters li { grid-template-columns: 1fr 40px; gap: 4px 12px; }
+  .track { grid-column: 1 / -1; grid-row: 2; }
+  .meters li > .soft { grid-column: 1 / -1; grid-row: 2; }
+  .factors li { flex-wrap: wrap; }
+  .factors .grow { flex-basis: calc(100% - 70px); }
+  .factors .link { margin-left: 66px; }
+}
+
 /* Risks */
 .risk-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-top: 10px; }
 .risk-tools .filters { margin-top: 0; }
@@ -571,6 +607,11 @@ summary { padding: 16px 0; font-weight: 650; }
   .tabs button { padding: 0 8px; }
   .tabs button::after { inset-inline: 8px; }
   .notice { margin-inline: 24px; }
+}
+@media (max-width: 1160px) {
+  .bar { padding-top: 14px; }
+  .tabs { order: 3; width: 100%; }
+  .bar > .btn { margin-left: auto; }
 }
 @media (max-width: 900px) {
   .bar { min-height: 0; padding: 14px 16px 6px; }
