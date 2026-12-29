@@ -385,6 +385,32 @@ mark[data-faded] { background: none; border-bottom-color: rgb(20 30 60 / 0.25); 
 .trace div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 16px; }
 .trace dd { margin: 0 0 6px; white-space: pre-line; }
 
+/* Dependencies */
+.sequence { margin: 6px 0 18px; }
+.sequence li { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--rule); }
+.sequence .grow { padding: 0; }
+.sequence .soft { display: block; }
+.sequence .link, .links .link { min-height: 32px; padding: 0; text-align: left; color: var(--ink); }
+.sequence .holds { margin-left: 8px; color: var(--topaz-ink); font-weight: 600; }
+.place { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--night); color: #fff; font-variant-numeric: tabular-nums; }
+.links li { display: flex; align-items: center; gap: 14px; border-bottom: 1px solid var(--rule); }
+.links .grow { min-width: 0; padding: 6px 0; }
+.inspector h4 { margin: 20px 0 4px; font-size: 1.0625rem; }
+.impact.high { color: var(--ruby-ink); }
+.impact.medium { color: var(--topaz-ink); }
+.graph > div > svg path.loose { stroke-dasharray: 3 5; }
+.graph > div > svg path.up { stroke: #2f6fd6; stroke-width: 2.25; }
+.graph > div > svg path.down { stroke: #c06a00; stroke-width: 2.25; }
+.node.dep { align-items: center; gap: 8px; padding: 6px 10px; font-size: 0.9375rem; transition: opacity 0.25s, border-color 0.25s, box-shadow 0.25s; }
+.node.dep strong { display: block; color: var(--ink-soft); font-size: 0.8125rem; }
+.node.dep em { margin-left: 6px; color: var(--ruby-ink); font-style: normal; }
+.node.dep.missing { border-style: dashed; }
+.node.dep.up { border-color: #2f6fd6; }
+.node.dep.down { border-color: #c06a00; }
+.node.dep.off { opacity: 0.55; }
+.node.dep:hover { opacity: 1; border-color: var(--ink); }
+.node.dep.self { border: 2px solid var(--night); padding: 5px 9px; box-shadow: 0 6px 18px rgb(11 20 48 / 0.18); }
+
 /* Conversation */
 .latest { margin: 6px 0 20px; padding: 12px 16px; border-radius: 8px; background: #eef2f9; }
 .timeline > li { position: relative; margin-left: 7px; padding: 0 0 28px 26px; border-left: 2px solid var(--rule); }
@@ -559,7 +585,7 @@ summary { padding: 16px 0; font-weight: 650; }
 @media (max-width: 560px) {
   .tabs { gap: 0; overflow-x: auto; scrollbar-width: none; font-size: 0.9375rem; }
   .tabs button::after { inset-inline: 4px; }
-  .switch { gap: 0; }
+  .switch { flex-wrap: wrap; gap: 0; }
   .switch button { padding: 0 8px; font-size: 0.875rem; }
   .trace div { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .graph { margin-inline: -8px; padding: 12px; max-height: 420px; }

@@ -592,6 +592,9 @@ test("fits a small phone", async ({ page }) => {
     const out = await page.locator(".page .switch").evaluateAll((all) => all.filter((e) => e.getBoundingClientRect().right > e.closest(".page")!.getBoundingClientRect().right).length);
     expect(out).toBe(0);
   }
+  await page.getByRole("tab", { name: "Graph" }).click();
+  await page.getByRole("button", { name: "Dependencies", exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 
 test("questions are grouped, limited to five, and can be removed", async ({ page }) => {
@@ -828,4 +831,44 @@ test("ProofGraph: pick a requirement, follow its links, find the gaps, export", 
   await expect(page.getByRole("article", { name: "Traceability report" })).toContainText("REQ-001");
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download CSV" }).click()]);
   expect(file.suggestedFilename()).toMatch(/-traceability\.csv$/);
+});
+
+test("dependencies: order, impact, own links, a circle, and the next message", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("tab", { name: "Graph" }).click();
+  await page.getByRole("button", { name: "Dependencies", exact: true }).click();
+  const first = page.getByRole("region", { name: "Settle these first" }).getByRole("listitem").first();
+  await expect(first).toContainText("Order cakes Holds up Definition of done");
+  const graph = page.getByRole("group", { name: "Dependencies between requirements" });
+  const details = page.getByRole("region", { name: "Dependency details" });
+  await graph.getByRole("button", { name: /Definition of done, Missing, blocked/ }).click();
+  await expect(details).toContainText("Blocked. Settle Order cakes first.");
+
+  const photos = page.getByRole("region", { name: "Have these ready" }).getByRole("checkbox").first();
+  await photos.check();
+  await expect(photos).toBeChecked();
+
+  // Order cakes needs Definition of done, which already needs Order cakes.
+  await graph.getByRole("button", { name: /Order cakes/ }).click();
+  await details.getByRole("button", { name: "Add something it depends on" }).click();
+  const form = page.getByRole("form", { name: "New dependency" });
+  await form.getByLabel("Order cakes depends on").selectOption({ label: await form.getByRole("option", { name: /Definition of done/ }).innerText() });
+  await form.getByLabel("Kind").selectOption("approval");
+  await form.getByLabel("Why?").fill("The client wants to agree the test first");
+  await form.getByRole("button", { name: "Add dependency" }).click();
+  const circle = page.getByRole("region", { name: "Circle" });
+  await expect(circle).toContainText("These wait for each other");
+  await expect(page.getByRole("button", { name: "Problems (1)" })).toBeVisible();
+  await circle.getByRole("button", { name: "Definition of done needs Order cakes" }).click();
+  await expect(circle).toHaveCount(0);
+  await expect(first).toContainText("Definition of done Holds up Order cakes");
+  await details.getByText("Links you removed (1)").click();
+  await expect(details.getByRole("button", { name: "Put back" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.getByRole("button", { name: "Ask the client the first 5" }).click();
+  await expect(page.getByRole("tab", { name: /Questions/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("button", { name: "Changes", exact: true }).click();
+  await expect(page.locator(".page")).toContainText("You added a dependency: Order cakes needs Definition of done.");
 });

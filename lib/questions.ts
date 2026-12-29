@@ -1,3 +1,4 @@
+import { findEdges, type Edge } from "./dependencies";
 import type { DecisionId } from "./engine/checklist";
 import { FOLLOW_UPS, IMPACT, type Level } from "./engine/impact";
 import type { Language } from "./language";
@@ -42,20 +43,21 @@ function alreadyAnswered(p: EditablePoint, points: EditablePoint[]): string {
   return "";
 }
 
-export function buildQuestions(points: EditablePoint[], language: Language): Question[] {
+/** `edges` are the dependencies with the user's own changes. Without them, the usual ones count. */
+export function buildQuestions(points: EditablePoint[], language: Language, edges: Pick<Edge, "from" | "to" | "blocks">[] = findEdges(points)): Question[] {
   const open = openQuestions(points);
   const parents = (p: EditablePoint) => {
-    const after: string[] = IMPACT[p.decision as DecisionId]?.after ?? [];
-    return open.filter((x) => x !== p && after.includes(x.decision));
+    const to = new Set(edges.filter((e) => e.blocks && e.from === keyOf(p.original)).map((e) => e.to));
+    return open.filter((x) => x !== p && to.has(keyOf(x.original)));
   };
   // Most important first, but never before a question that it depends on.
   const order = new Set<EditablePoint>();
-  const visit = (p: EditablePoint) => {
-    if (order.has(p)) return;
-    parents(p).forEach(visit);
+  const visit = (p: EditablePoint, path: EditablePoint[] = []) => {
+    if (order.has(p) || path.includes(p)) return; // The user may have made a circle.
+    parents(p).forEach((x) => visit(x, [...path, p]));
     order.add(p);
   };
-  open.forEach(visit);
+  open.forEach((p) => visit(p));
 
   const out: Question[] = [];
   for (const p of order) {

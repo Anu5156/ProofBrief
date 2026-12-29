@@ -3,6 +3,7 @@ import { topicOf, TOPICS } from "./engine/checklist";
 import type { Brief } from "./brief";
 import type { Delivery } from "./delivery";
 import { NOTICE, standing, type Change, type Scope } from "./scope";
+import type { Dependencies } from "./dependencies";
 import { reqId, type Ids } from "./graph";
 import type { Entry } from "./history";
 import { agreed, isAdded, keyOf, levelOf, TO_BE_CONFIRMED, type Deliverable, type EditablePoint } from "./points";
@@ -17,7 +18,7 @@ const sourceSchema = z.object({
   end: z.number().int().min(1),
 });
 export const briefSchema = z.object({
-  format: z.literal("proofbrief/9"),
+  format: z.literal("proofbrief/10"),
   project: z.object({ id: z.string(), title: z.string(), category: z.string(), type: z.string() }),
   requirements: z.array(
     z.object({
@@ -56,6 +57,12 @@ export const briefSchema = z.object({
   deliverables: z.array(z.object({ name: z.string(), done: z.boolean(), agreed: z.boolean() })),
   /** The brief as people read it, in the order the user chose. */
   brief: z.array(z.object({ section: z.string(), text: z.string().nullable(), lines: z.array(z.object({ name: z.string(), value: z.string(), open: z.boolean() })) })),
+  /** `from` needs `to`. "usual" links come from our table, not from this client. */
+  dependencies: z.object({
+    links: z.array(z.object({ from: z.string(), to: z.string(), kind: z.string(), why: z.string(), blocks: z.boolean(), source: z.enum(["usual", "words", "you"]) })),
+    settleFirst: z.array(z.string()),
+    circles: z.array(z.array(z.string())),
+  }),
   /** Null until the user saves an approved scope. */
   scope: z.object({
     notice: z.string(),
@@ -89,10 +96,11 @@ export function briefJson(
   delivery: Delivery,
   scope?: Scope & { changes: Change[] },
   ids: Ids = {},
+  dependencies?: Dependencies,
 ): BriefJson {
   const number = new Map(inOrder(messages).map((m, i) => [m.id, i + 1]));
   return briefSchema.parse({
-    format: "proofbrief/9",
+    format: "proofbrief/10",
     project,
     requirements: points.map((p) => {
       const settled = p.status === "confirmed";
@@ -130,6 +138,11 @@ export function briefJson(
       .filter((d) => d.label.trim())
       .map((d) => ({ name: d.label.trim(), done: d.done, agreed: agreed(d) })),
     brief: brief.sections.map((x) => ({ section: x.title, text: x.text || null, lines: x.lines.map(({ name, value, open }) => ({ name, value, open })) })),
+    dependencies: {
+      links: (dependencies?.edges ?? []).map((e) => ({ from: reqId(ids[e.from]), to: reqId(ids[e.to]), kind: e.kind, why: e.why, blocks: e.blocks, source: e.by })),
+      settleFirst: (dependencies?.order ?? []).map((s) => reqId(ids[s.key])),
+      circles: (dependencies?.circles ?? []).map((c) => c.map((k) => reqId(ids[k]))),
+    },
     scope: scope?.versions.length
       ? {
           notice: NOTICE,

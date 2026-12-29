@@ -3,14 +3,15 @@ import { download } from "@/lib/export";
 import { COLUMNS, graphCsv, graphText, LINKS, PICKS, pickTraces, summary, traceRows, type Graph, type LinkKind, type Problem, type Subset, type Trace } from "@/lib/graph";
 import { printAs } from "@/lib/print";
 import { CopyButton } from "./CopyButton";
+import { DependencyView, type DependencyProps } from "./DependencyView";
 import { Gem } from "./Gem";
 import { Entries } from "./HistoryTab";
 import { NAMES } from "./names";
 
-type Props = { graph: Graph; title: string; projectId: string; onShow: (pointId: string) => void; onGo: (where: Problem["where"], key: string) => void };
-type View = "graph" | "problems" | "report";
+type Props = { graph: Graph; title: string; projectId: string; onShow: (pointId: string) => void; onGo: (where: Problem["where"], key: string) => void; dependencies: DependencyProps };
+type View = "graph" | "dependencies" | "problems" | "report";
 
-export function GraphTab({ graph, title, projectId, onShow, onGo }: Props) {
+export function GraphTab({ graph, title, projectId, onShow, onGo, dependencies }: Props) {
   const [view, setView] = useState<View>("graph");
   const [pick, setPick] = useState<Subset>("all");
   const [key, setKey] = useState(graph.traces[0]?.key ?? "");
@@ -22,7 +23,7 @@ export function GraphTab({ graph, title, projectId, onShow, onGo }: Props) {
       <div className="page-head brief-tools">
         <h2>ProofGraph</h2>
         <div className="switch" role="group" aria-label="ProofGraph view">
-          {([["graph", "Graph"], ["problems", `Problems (${graph.problems.length})`], ["report", "Report"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
+          {([["graph", "Graph"], ["dependencies", "Dependencies"], ["problems", `Problems (${graph.problems.length})`], ["report", "Report"]] as const).map(([id, name]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>)}
         </div>
       </div>
       {view === "graph" && (
@@ -40,6 +41,7 @@ export function GraphTab({ graph, title, projectId, onShow, onGo }: Props) {
           )}
         </>
       )}
+      {view === "dependencies" && <DependencyView {...dependencies} />}
       {view === "problems" && <Problems graph={graph} onGo={onGo} />}
       {view === "report" && (
         <>

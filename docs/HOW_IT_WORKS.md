@@ -160,8 +160,20 @@ It reads what is written. It can't know that a budget is too small for the work.
 - **Gaps** are missing pieces, such as a requirement that nobody can check.
 - The graph, the table, the text and the CSV use the same data. Client text can't run as a formula in a spreadsheet.
 
-Dependencies come from a fixed table in `lib/engine/impact.ts`. They show what usually depends on what, not a finding about
-this client.
+### Dependencies
+
+`lib/dependencies.ts` works out what depends on what. Open it under Graph, Dependencies.
+
+- **Where links come from:** a fixed table of what is usual, the words of a requirement ("pay online" and "Razorpay"), and
+  the user. The table is general knowledge about projects, not a finding about this client.
+- **Kinds:** basis, technical, content, outside service, approval and delivery. Each link has a reason.
+- **Solid links block.** You can't settle one before the other. **Dotted links** only say that a change may reach further.
+- **Impact** is the share of the other requirements that a change can reach: high from 40%, medium from 15%. These limits are
+  our own choice. It is a sign of where to look, not a measure of the work.
+- **Settle these first** puts the decision that holds up the most at the top, and never before one it needs.
+- **Circles** can only come from links the user adds. They are shown with the links to remove.
+- The user can add, remove and put back links. The history lists what was added and removed.
+- The question order and ScopeGuard use the same links.
 
 ### Vague words
 

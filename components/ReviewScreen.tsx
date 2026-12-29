@@ -4,6 +4,7 @@ import { addRequirement, buildBrief, SECTION_IDS, type BriefInput, type NewRequi
 import { buildDelivery, NO_WORK, type Work } from "@/lib/delivery";
 import { guessId, link, linkNumbered, readTurns, type Effect, type Round } from "@/lib/conversation";
 import { reportOn } from "@/lib/reply";
+import { addEdge, analyseDependencies, findEdges, NO_EDITS, putBackEdge, removeEdge, setReady, type Edits } from "@/lib/dependencies";
 import { buildGraph, giveIds, type Ids } from "@/lib/graph";
 import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
 import { briefJson, download } from "@/lib/export";
@@ -59,6 +60,8 @@ export function ReviewScreen(props: Props) {
   /** Matches between a reply and a question that the user rejected. */
   /** Requirement numbers. They only ever grow, so REQ-004 always means the same thing. */
   const [given, setGiven] = useState<Ids>(() => giveIds({}, points));
+  /** Dependencies the user added or removed, and what is ready. */
+  const [edits, setEdits] = useState<Edits>(NO_EDITS);
   const [scope, setScope] = useState<Scope>(NO_SCOPE);
   const [wrong, setWrong] = useState<string[]>([]);
   const [letter, setLetter] = useState<Letter>(NEW_LETTER);
@@ -119,15 +122,17 @@ export function ReviewScreen(props: Props) {
   const allText = project.messages.map((m) => m.text).join("\n");
   const language = detectLanguage(allText);
   const questionLanguage = project.language === "auto" ? language.main : project.language;
-  const questions = buildQuestions(live, questionLanguage);
+  const questions = buildQuestions(live, questionLanguage, findEdges(live, edits));
   const chosen = pick(questions, choices);
   const category = resolveCategory(project.category, project.messages);
   const suggested = live.find((p) => p.decision === "project" && p.status === "confirmed")?.value || "Untitled project";
   const title = project.title.trim() || suggested;
 
   const delivery = buildDelivery({ points: live, deliverables: shown, category, work });
+  const dependencies = analyseDependencies({ points: live, deliverables: shown, delivery, category, edits });
   const version = scope.versions.at(-1);
-  const changes = version ? findChanges(version, { points, deliverables: shown, delivery }) : [];
+  const reach = (key: string) => [...(dependencies.nodes.find((n) => n.key === key)?.allDown.keys() ?? [])];
+  const changes = version ? findChanges(version, { points, deliverables: shown, delivery, reach }) : [];
   const pending = changes.filter((c) => c.kind !== "settled" && c.kind !== "removed" && standing(c, scope.answers[c.id]) !== "approved")
     .map((c) => ({ name: c.field, value: `${c.after}${standing(c, scope.answers[c.id]) === "declined" ? " (not part of the scope)" : ""}` }));
   const input: BriefInput = { title, projectId: project.id, category, points, deliverables: shown, messages: project.messages, overview, order, pending };
@@ -148,6 +153,7 @@ export function ReviewScreen(props: Props) {
     });
   });
 
+  const nameOf = (key: string) => points.find((p) => keyOf(p.original) === key)?.field ?? "";
   const show = (id: string) => {
     setSelectedId(id);
     setTab("Review");
@@ -348,7 +354,7 @@ export function ReviewScreen(props: Props) {
               {...input}
               onDownload={() => {
                 const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
-                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids), null, 2), "application/json");
+                download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies), null, 2), "application/json");
               }}
               onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
               onRelabel={(id, change) => act(id, (p) => relabel(p, change, questionLanguage))}
@@ -405,7 +411,25 @@ export function ReviewScreen(props: Props) {
           )}
           {tab === "Graph" && (
             <GraphTab
-              graph={buildGraph({ points, messages: project.messages, rounds, deliverables: shown, delivery, scope, changes, history, ids })}
+              graph={buildGraph({ points, messages: project.messages, rounds, deliverables: shown, delivery, scope, changes, history, ids, edges: dependencies.edges })}
+              dependencies={{
+                dependencies, ids, removed: edits.removed,
+                onAdd: (link) => {
+                  setEdits((e) => addEdge(e, link));
+                  log(`You added a dependency: ${nameOf(link.from)} needs ${nameOf(link.to)}. ${link.why}`, link.from);
+                },
+                onRemove: (link) => {
+                  setEdits((e) => removeEdge(e, link));
+                  log(`You removed a dependency: ${nameOf(link.from)} needs ${nameOf(link.to)}.`, link.from);
+                },
+                onPutBack: (id) => setEdits((e) => putBackEdge(e, id)),
+                onReady: (id, on) => setEdits((e) => setReady(e, id, on)),
+                onAsk: (keys) => {
+                  setChoices(Object.fromEntries(questions.map((q) => [q.id, [q.point, ...q.also].some((p) => keys.includes(keyOf(p.original))) ? "on" : "off"] as const)));
+                  setTab("Questions");
+                },
+                onShow: show,
+              }}
               title={title}
               projectId={project.id}
               onShow={show}

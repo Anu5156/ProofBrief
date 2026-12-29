@@ -1,7 +1,6 @@
 import type { Round } from "./conversation";
 import type { Delivery } from "./delivery";
-import type { DecisionId } from "./engine/checklist";
-import { IMPACT } from "./engine/impact";
+import { findCircles, findEdges, type Edge } from "./dependencies";
 import { forPoint, type Entry } from "./history";
 import { agreed, inConflict, keyOf, ORIGINS, type Deliverable, type EditablePoint } from "./points";
 import { inOrder, SOURCES, type Message } from "./project";
@@ -51,12 +50,15 @@ export type Graph = { messages: { id: string; number: number; label: string; tex
 export type GraphInput = {
   points: EditablePoint[]; messages: Message[]; rounds: Round[]; deliverables: Deliverable[]; delivery: Delivery;
   scope: Scope; changes: Change[]; history: Entry[]; ids: Ids;
+  /** With the user's own changes. Without them, the usual ones count. */
+  edges?: Edge[];
 };
 
 export function buildGraph(g: GraphInput): Graph {
   const ordered = inOrder(g.messages);
   const live = g.points.filter((p) => !p.removed);
   const problems: Problem[] = [];
+  const edges = g.edges ?? findEdges(g.points);
   const where = (id: string) => ordered.findIndex((m) => m.id === id) + 1;
   const place = (id: string) => (where(id) ? `message ${where(id)}, ${SOURCES[ordered[where(id) - 1].source].toLowerCase()}` : "a message that is gone");
   const version = g.scope.versions.at(-1);
@@ -108,8 +110,8 @@ export function buildGraph(g: GraphInput): Graph {
     for (const c of units.flatMap((u) => u.criteria)) if (c.standing === "agreed") add("approval", `Criterion: ${c.text}`, c.note);
     for (const c of mine) if (g.scope.answers[c.id]?.client) add("approval", `Change ${g.scope.answers[c.id].client} by the client`, g.scope.answers[c.id].clientNote ?? "");
 
-    const parents: string[] = IMPACT[p.decision as DecisionId]?.after ?? [];
-    const needs = live.filter((x) => x !== p && parents.includes(x.decision));
+    const parents = new Set(edges.filter((e) => e.blocks && e.from === key).map((e) => e.to));
+    const needs = live.filter((x) => x !== p && parents.has(keyOf(x.original)));
     const openNeeds = needs.filter((x) => x.status !== "confirmed");
     if (p.status === "confirmed" && openNeeds.length) {
       problem("gap", `This is confirmed, but it depends on ${openNeeds.map((x) => `${x.field} (${reqId(g.ids[keyOf(x.original)])})`).join(", ")}, which ${openNeeds.length === 1 ? "is" : "are"} still open.`, "Settle that first. The answer may change this one.", "questions");
@@ -125,6 +127,11 @@ export function buildGraph(g: GraphInput): Graph {
     };
   });
   for (const t of traces) t.neededBy = traces.filter((x) => x.needs.includes(t.key)).map((x) => x.key);
+
+  for (const c of findCircles(edges)) {
+    const names = [...c, c[0]].map((k) => traces.find((t) => t.key === k)?.name ?? "").join(" → ");
+    problems.push({ key: c[0], level: "broken", text: `These wait for each other: ${names}.`, fix: "Remove one of the links under Dependencies.", where: "review" });
+  }
 
   // Links that start somewhere else and lead to nothing.
   const known = new Set(traces.map((t) => t.key));

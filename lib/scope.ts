@@ -82,7 +82,7 @@ const itemOf = (p: EditablePoint, deliverables: Deliverable[], delivery: Deliver
   criteria: delivery.units.filter((u) => u.pointId === p.id).flatMap((u) => u.criteria.filter((c) => c.standing !== "proposed").map((c) => c.text)),
 });
 
-export type Now = { points: EditablePoint[]; deliverables: Deliverable[]; delivery: Delivery };
+export type Now = { points: EditablePoint[]; deliverables: Deliverable[]; delivery: Delivery; /** What a change to a requirement can reach, from the dependencies. */ reach?: (key: string) => string[] };
 const live = (n: Now) => n.points.filter((p) => !p.removed);
 
 export function snapshot(n: Now): Pick<Version, "items" | "open"> {
@@ -145,7 +145,8 @@ export function findChanges(v: Version, n: Now): Change[] {
     const linked = p?.origin === "answered" && p.quote && !v.known.includes(p.quote.messageId) ? p.quote : null;
     const before = base?.value ?? "";
     const touches = TOUCHES[decision as DecisionId] ?? [];
-    const near = v.items.filter((i) => i.key !== key && !isNo(i.value) && (touches === "all" ? i.decision !== "project" : touches.includes(i.decision as DecisionId)));
+    const reached = n.reach?.(key) ?? [];
+    const near = v.items.filter((i) => i.key !== key && !isNo(i.value) && (reached.includes(i.key) || (touches === "all" ? i.decision !== "project" : touches.includes(i.decision as DecisionId))));
     const item = p && p.status === "confirmed" && !p.removed ? itemOf(p, n.deliverables, n.delivery) : null;
     out.push({
       id: `${key}|${kind}|${after.toLowerCase()}`, kind, key, before, after, item, point: p, area: area ?? AREA[decision as DecisionId] ?? "other",
