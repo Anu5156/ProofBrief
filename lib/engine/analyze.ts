@@ -9,6 +9,7 @@ import type { Context } from "./types";
 export const contextOf = (r: AnalyzeRequest): Context => ({
   language: resolveLanguage(r.language, r.messages.map((m) => m.text).join("\n")),
   category: resolveCategory(r.category, r.messages),
+  template: r.template,
 });
 
 /** `ai` is null when the AI service isn't set up or didn't answer. */

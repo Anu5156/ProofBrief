@@ -385,6 +385,37 @@ mark[data-faded] { background: none; border-bottom-color: rgb(20 30 60 / 0.25); 
 .trace div { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: 4px 16px; }
 .trace dd { margin: 0 0 6px; white-space: pre-line; }
 
+/* Project types */
+.dialog.wide { width: min(860px, calc(100vw - 32px)); }
+.tpl-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 16px; }
+.tpl-bar label { flex: 1 1 240px; }
+.tpl-bar label, .tpl-grid label { display: grid; gap: 4px; min-width: 0; color: var(--ink-soft); }
+.sheet .dialog-field, .sheet .tpl-bar select, .sheet .tpl-grid select, .sheet .tpl-lang select, .sheet .tpl-grid input:not([type="checkbox"]), .sheet .tpl-check > input:not([type="checkbox"]), .sheet .tpl-part textarea {
+  width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border: 1px solid #8a96b3; border-radius: 8px; background: #fff; color: var(--ink);
+}
+.sheet .tpl-lang select { width: auto; margin-left: 8px; }
+.tpl-part { border-bottom: 1px solid var(--rule); }
+.tpl-part > summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+.tpl-part > div { padding-bottom: 18px; }
+.tpl-part h4 { margin: 18px 0 4px; font-size: 1.0625rem; }
+.tpl-check { min-width: 0; margin: 0; padding: 10px 0; border: 0; border-top: 1px solid var(--rule); }
+.tpl-check summary { padding: 6px 0; color: var(--ink-soft); cursor: pointer; }
+.tpl-grid { display: grid; flex: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; }
+.tpl-grid .wide { grid-column: 1 / -1; }
+.tpl-line { display: flex; align-items: flex-start; gap: 14px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.tpl-line > .link { flex: none; }
+.tpl-actions { position: sticky; bottom: 0; flex-wrap: wrap; padding: 12px 0; background: var(--paper, #fbfdff); }
+.tpl-say { min-height: 1.6em; margin-top: 12px; font-weight: 600; }
+.types-link { grid-column: 1 / -1; justify-self: start; min-height: 32px; padding: 0; }
+.tpl-bar + .soft { margin: 10px 0 6px; }
+.usual .link { flex: none; }
+.usual li { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-bottom: 1px solid var(--rule); }
+@media (max-width: 560px) {
+  .tpl-grid { grid-template-columns: 1fr; }
+  .tpl-line { flex-direction: column; gap: 6px; }
+  .tpl-line .tpl-grid { width: 100%; }
+}
+
 /* Simulator */
 .sim { margin: 26px -14px 0; padding: 4px 14px 18px; border: 2px dashed #2f6fd6; border-radius: 14px; }
 .sim-flag { margin: 14px 0 4px; padding: 12px 16px; border-radius: 8px; background: #e6eefc; }

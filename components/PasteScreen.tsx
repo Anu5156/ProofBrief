@@ -2,17 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { EXAMPLES } from "@/lib/example";
 import { checkInput, type InputProblem } from "@/lib/input";
 import { detectLanguage } from "@/lib/language";
-import { detectCategory, localNow, MAX_CHARS, newMessage, type Message, type Project, type Source } from "@/lib/project";
-import { DetailsFields, SourceFields, type Details } from "./Fields";
+import { detectTemplate } from "@/lib/template-data";
+import { localNow, MAX_CHARS, newMessage, type Message, type Project, type Source } from "@/lib/project";
+import { DetailsFields, SourceFields, type Details, type TypeList } from "./Fields";
 import { Gem } from "./Gem";
 import { Logo } from "./Logo";
 
 const isExample = (text: string) => EXAMPLES.some((e) => e.text === text);
 
-export function PasteScreen({ onStart }: { onStart: (first: Message, details: Partial<Project>) => Promise<void> }) {
+export function PasteScreen({ types, onTypes, onStart }: { types: TypeList; onTypes: (id: string) => void; onStart: (first: Message, details: Partial<Project>) => Promise<void> }) {
   const [text, setText] = useState("");
   const [previous, setPrevious] = useState("");
-  const [details, setDetails] = useState<Details>({ title: "", category: "auto", type: "", language: "auto" });
+  const [details, setDetails] = useState<Details>({ title: "", template: "auto", language: "auto" });
   const [source, setSource] = useState<Source>("chat");
   const [receivedAt, setReceivedAt] = useState("");
   const [loading, setLoading] = useState(false);
@@ -22,8 +23,8 @@ export function PasteScreen({ onStart }: { onStart: (first: Message, details: Pa
   useEffect(() => setReceivedAt(localNow()), []);
 
   const detected = useMemo(
-    () => (text.trim() ? { category: detectCategory(text), language: detectLanguage(text) } : null),
-    [text],
+    () => (text.trim() ? { template: detectTemplate(text, types.all), language: detectLanguage(text) } : null),
+    [text, types.all],
   );
 
   /** Swaps the text, and offers Undo if the user's own words would be lost. */
@@ -114,7 +115,7 @@ export function PasteScreen({ onStart }: { onStart: (first: Message, details: Pa
           <div className="under">
             <span role="status">
               {loading ? "Checking every quote against the message…"
-                : detected ? detected.language.unsupported ? "Language not supported yet" : `Language: ${detected.language.label}`
+                : detected ? detected.language.unsupported ? "Language not supported yet" : `Language: ${detected.language.label}. Type: ${details.template === "auto" ? detected.template.name : (types.all.find((t) => t.id === details.template)?.name ?? "")}`
                 : "English, Hindi, Kannada or a mix"}
             </span>
             <span className="tools">
@@ -152,7 +153,9 @@ export function PasteScreen({ onStart }: { onStart: (first: Message, details: Pa
             <summary>Project details (optional)</summary>
             <DetailsFields
               value={details}
-              detected={detected && { category: detected.category, language: detected.language.label }}
+              types={types}
+              onTypes={() => onTypes(details.template === "auto" ? (detected?.template.id ?? "website") : details.template)}
+              detected={detected && { type: detected.template.name, language: detected.language.label }}
               onChange={(patch) => setDetails((d) => ({ ...d, ...patch }))}
             />
             <div className="details-fields">

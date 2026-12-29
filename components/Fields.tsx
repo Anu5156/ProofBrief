@@ -1,38 +1,37 @@
 import { LANGUAGES, type LanguageChoice } from "@/lib/language";
-import { CATEGORIES, SOURCES, type Category, type Project, type Source } from "@/lib/project";
+import { SOURCES, type Project, type Source } from "@/lib/project";
+import type { Template } from "@/lib/template";
+import { TemplateOptions } from "./Templates";
 
-export type Details = Pick<Project, "title" | "category" | "type" | "language">;
+export type TypeList = { all: Template[]; mine: string[]; builtIn: string[] };
+
+export type Details = Pick<Project, "title" | "template" | "language">;
 
 type Props = {
   value: Details;
-  detected: { category: Category; language: string } | null;
+  detected: { type: string; language: string } | null;
+  types: TypeList;
   onChange: (patch: Partial<Details>) => void;
+  onTypes: () => void;
 };
 
-/** Title, category, type and language. Used when a project starts and when it is edited. */
-export function DetailsFields({ value, detected, onChange }: Props) {
-  const types = value.category === "auto" ? [] : CATEGORIES[value.category].types;
+/** Title, project type and language. Used when a project starts and when it is edited. */
+export function DetailsFields({ value, detected, types, onChange, onTypes }: Props) {
   return (
     <div className="details-fields">
       <label className="wide">
         Project title
         <input value={value.title} maxLength={80} placeholder="We'll suggest one" onChange={(e) => onChange({ title: e.target.value })} />
       </label>
-      <label>
-        Category
-        <select value={value.category} onChange={(e) => onChange({ category: e.target.value as Details["category"], type: "" })}>
-          <option value="auto">Detect{detected ? ` (${CATEGORIES[detected.category].name})` : ""}</option>
-          {Object.entries(CATEGORIES).map(([id, c]) => <option key={id} value={id}>{c.name}</option>)}
-        </select>
-      </label>
-      <label>
+      <label className="wide">
         Project type
-        <select value={value.type} disabled={!types.length} onChange={(e) => onChange({ type: e.target.value })}>
-          <option value="">{value.category === "auto" ? "Choose a category first" : types.length ? "Not sure yet" : "No types to choose"}</option>
-          {types.map((t) => <option key={t}>{t}</option>)}
+        <select value={value.template} onChange={(e) => onChange({ template: e.target.value })}>
+          <option value="auto">Detect{detected ? ` (${detected.type})` : ""}</option>
+          <TemplateOptions {...types} />
         </select>
       </label>
-      <label>
+      <button className="link types-link" type="button" onClick={onTypes}>See or change what each type asks</button>
+      <label className="wide">
         Language for questions
         <select value={value.language} onChange={(e) => onChange({ language: e.target.value as LanguageChoice })}>
           <option value="auto">Detect{detected ? ` (${detected.language})` : ""}</option>

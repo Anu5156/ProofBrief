@@ -3,6 +3,7 @@ import type { DecisionId } from "./engine/checklist";
 import { isLeftOut } from "./brief";
 import { agreed as sameItem, keyOf, sameText, sentence, type Deliverable, type EditablePoint } from "./points";
 import type { Category } from "./project";
+import { isAbout, type TemplateCriterion } from "./template";
 
 // Deliverables and the definition of done.
 // Everything here is written again from the confirmed points each time. What the user did is kept apart
@@ -20,7 +21,7 @@ type Change = {
   result?: { value: Result; text: string };
 };
 type Added = { id: string; to: string; kind: "criterion" | "task" | "step"; text: string };
-export type Work = { changes: Record<string, Change>; added: Added[] };
+export type Work = { changes: Record<string, Change>; added: Added[]; /** Criteria from the project type, not from the user. */ template?: TemplateCriterion[] };
 export const NO_WORK: Work = { changes: {}, added: [] };
 
 export type Standing = "client" | "reported" | "agreed" | "proposed";
@@ -76,12 +77,12 @@ const inQuotes = (s: string) => `“${s.trim().replace(/[.\s]+$/, "")}”`;
 /** Null means we have no fair way to measure it, so the user must decide with the client. */
 function draft(p: EditablePoint, item: string, category: Category): Draft | null {
   const v = p.value.trim();
-  const screens = category === "website" || category === "app";
-  const open = category === "website" ? "Open the finished website on a phone, then on a laptop." : "Open the finished project on a test phone.";
+  const screens = category === "website" || category === "app" || category === "software";
+  const open = category === "website" ? "Open the finished website on a phone, then on a laptop." : category === "software" ? "Open the finished project the way its users will open it." : "Open the finished project on a test phone.";
   if (isLeftOut(p)) return { text: `The finished project has ${low(v).replace(/[.\s]+$/, "")}.`, start: "Open the finished project.", act: "Look through every part of it." };
   switch (p.decision as DecisionId) {
     case "pages":
-      if (item && screens) return { text: category === "website" ? `The ${item} opens on a phone and on a laptop, with no broken links or missing images.` : `The ${item} opens on a test phone without an error.`, start: open, act: `Go to the ${item} and press everything that can be pressed.` };
+      if (item && screens) return { text: category === "website" ? `The ${item} opens on a phone and on a laptop, with no broken links or missing images.` : category === "software" ? `The ${item} opens without an error.` : `The ${item} opens on a test phone without an error.`, start: open, act: `Go to the ${item} and press everything that can be pressed.` };
       return { text: `The client has received ${inQuotes(item || v)}.`, start: "Open the finished work.", act: `Compare it with ${inQuotes(item || v)}.` };
     case "features": {
       const known = FEATURES.find(([find]) => find.test(v));
@@ -101,6 +102,8 @@ function draft(p: EditablePoint, item: string, category: Category): Draft | null
     case "hosting":
       return category === "app"
         ? { text: "The app can be installed from the client's own store account.", start: "Open the store on a test phone.", act: "Find the app and install it." }
+        : category === "software"
+        ? { text: "The finished project runs in the place that the client chose, under the client's own account.", start: "Use a computer that has never opened it.", act: "Open it and sign in." }
         : { text: "The website opens at the client's own web address.", start: "Use a phone that has never opened the site.", act: "Type the client's web address." };
     default:
       return null; // Style, rules and extra work depend on the client's judgement.
@@ -120,7 +123,7 @@ function tasksFor(p: EditablePoint, item: string, category: Category): string[] 
   const x = item || p.value.trim().replace(/[.\s]+$/, "");
   if (isLeftOut(p)) return [];
   switch (p.decision as DecisionId) {
-    case "pages": return item && (category === "website" || category === "app") ? [`Get the text and images for the ${x}`, `Design the ${x}`, `Build the ${x}`] : [`Plan: ${x}`];
+    case "pages": return item && (category === "website" || category === "app" || category === "software") ? [`Get the text and images for the ${x}`, `Design the ${x}`, `Build the ${x}`] : [`Plan: ${x}`];
     case "features": return [`Decide how “${x}” works`, `Build “${x}”`, `Try “${x}” with real examples`];
     case "deliverables": return [`Make a first version of “${x}”`, "Show it to the client", "Prepare the final files"];
     case "quantities": return [`Collect what is needed for “${x}”`];
@@ -128,7 +131,7 @@ function tasksFor(p: EditablePoint, item: string, category: Category): string[] 
     case "style": return ["Make a first design", "Show it to the client"];
     case "technology": return [`Set up ${x}`];
     case "integrations": return [`Get access to the client's ${x} account`, `Connect ${x}`];
-    case "hosting": return [category === "app" ? "Set up the store account" : "Set up the domain and hosting"];
+    case "hosting": return [category === "app" ? "Set up the store account" : category === "software" ? "Set up the place where it will run" : "Set up the domain and hosting"];
     case "testing": return [`Plan the test: ${x}`];
     case "delivery": return [`Prepare the files: ${x}`];
     case "constraints": return [`Check the work against: ${x}`];
@@ -149,6 +152,7 @@ function finalSteps(points: EditablePoint[], category: Category): Seed[] {
     design: ["Every final file opens without a missing font or image", "File names are clear", "Permission to use every font and image is checked"],
     content: ["Spelling and facts are checked by a second person", "Names and links are correct"],
     video: ["The whole video is watched once with sound", "Permission to use the music and clips is checked"],
+    software: ["Test accounts and test data are removed", "One person who didn't build it has used it from start to finish", "A copy of the code and the data is saved"],
     other: ["The finished work is checked once from start to finish"],
   };
   return [...kind[category].map(step), ...said("deadline", "Delivered by the agreed date"), ...said("delivery", "Handed over as agreed")];
@@ -157,7 +161,7 @@ function finalSteps(points: EditablePoint[], category: Category): Seed[] {
 function handoverSteps(points: EditablePoint[], category: Category): Seed[] {
   const said = (id: DecisionId, label: string): Seed[] =>
     points.filter((p) => p.decision === id && p.status === "confirmed").map((p) => ({ text: `${label}: ${p.value.trim().replace(/^Builder to /, "")}`, fromBrief: true }));
-  const digital = category === "website" || category === "app";
+  const digital = category === "website" || category === "app" || category === "software";
   return [
     step("The client has every final file"),
     ...(digital ? [step("The accounts belong to the client, not to us"), step("Passwords are passed on safely, never in a chat"), step("The client has made one small change without our help")] : []),
@@ -203,7 +207,8 @@ export function buildDelivery({ points, deliverables, category, work }: {
   /** Without the points that the user removed. */
   points: EditablePoint[]; deliverables: Deliverable[]; category: Category; work: Work;
 }): Delivery {
-  const checkable = points.filter((p) => CHECKED.has(p.decision));
+  const ours = (p: EditablePoint) => (isLeftOut(p) ? [] : (work.template ?? []).filter((t) => isAbout(t.for, p)));
+  const checkable = points.filter((p) => CHECKED.has(p.decision) || ours(p).length > 0);
   const units = checkable.filter((p) => p.status === "confirmed").flatMap((p): Unit[] => {
     const key = keyOf(p.original);
     const items = deliverables.filter((d) => d.pointId === p.id && d.label.trim() && sameItem(d));
@@ -211,13 +216,16 @@ export function buildDelivery({ points, deliverables, category, work }: {
       const id = item ? `u:${item.id}` : `u:${key}`;
       const label = item?.label.trim() ?? "";
       const words = item ? null : theirWords(p);
-      const base = words ?? draft(p, label, category);
+      // On a decision of the project type, its own criterion says more than our general one.
+      const base = words ?? (p.extra && ours(p).length ? null : draft(p, label, category));
       // Our own reading of the client's words is not the client's approval.
       const own: Standing = !words || p.origin === "judged" ? "proposed" : p.origin === "answered" ? "client" : p.origin;
       const baseId = base ? `${id}|criterion|${base.text}` : "";
-      const gone = [baseId, ...addedTo(work, id, "criterion").map((a) => a.id)].filter((x) => work.changes[x]?.removed);
+      const usual = ours(p).map((t) => ({ id: `${id}|criterion|${t.text}`, text: t.text }));
+      const gone = [baseId, ...usual.map((t) => t.id), ...addedTo(work, id, "criterion").map((a) => a.id)].filter((x) => work.changes[x]?.removed);
       const criteria = [
         ...(base ? criterion(baseId, base, own, own === "reported" ? p.note : "", work) : []),
+        ...usual.flatMap((t) => criterion(t.id, { text: t.text, start: "Open the finished project.", act: "Do what the criterion describes." }, "proposed", "", work)),
         ...addedTo(work, id, "criterion").flatMap((a) => criterion(a.id, { text: a.text, start: "Open the finished project.", act: "Do what the criterion describes." }, "proposed", "", work)),
       ];
       const tasks = stepsOf(id, tasksFor(p, label, category).map(step), work, "task");

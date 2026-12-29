@@ -4,6 +4,7 @@ import type { DecisionId } from "./engine/checklist";
 import { IMPACT } from "./engine/impact";
 import { keyOf, openQuestions, type Deliverable, type EditablePoint } from "./points";
 import type { Category } from "./project";
+import { isAbout, type TemplateLink } from "./template";
 
 // What depends on what, what is blocked, and what a change can reach.
 // The links come from a fixed table of what is usual, from the words of a requirement, and from the user.
@@ -68,7 +69,7 @@ const PAIRS: [RegExp, RegExp, string][] = [
 /** `from` depends on `to`. */
 export type Edge = { id: string; from: string; to: string; kind: Kind; why: string; /** False if a change only touches it. */ blocks: boolean; by: "usual" | "words" | "you" };
 /** What the user changed. */
-export type Edits = { added: Omit<Edge, "id" | "by" | "blocks">[]; removed: string[]; ready: string[] };
+export type Edits = { added: Omit<Edge, "id" | "by" | "blocks">[]; removed: string[]; ready: string[]; /** From the project type, not from the user. */ template?: TemplateLink[] };
 export const NO_EDITS: Edits = { added: [], removed: [], ready: [] };
 export const edgeId = (from: string, to: string): string => `${from}>${to}`;
 
@@ -99,6 +100,7 @@ export function findEdges(points: EditablePoint[], edits: Edits = NO_EDITS): Edg
       if (rule) add(a, b, rule, blocks, "usual");
     }
   }
+  for (const l of edits.template ?? []) for (const a of list) for (const b of list) if (isAbout(l.from, a) && isAbout(l.to, b)) add(a, b, { kind: l.kind, why: l.why }, true, "usual");
   const known = new Set(list.map((p) => keyOf(p.original)));
   for (const e of edits.added) {
     const id = edgeId(e.from, e.to);
@@ -178,7 +180,7 @@ function prerequisites(p: EditablePoint, category: Category, edges: Edge[], all:
     case "images": return /^client/i.test(v) ? [{ text: "The photos from the client", kind: "content" }] : [];
     case "text": return /^client/i.test(v) ? [{ text: "The text from the client", kind: "content" }] : [];
     case "clientTasks": return [{ text: v, kind: "content" }];
-    case "hosting": return [{ text: category === "app" ? "The login of the store account" : "The login for the domain and hosting", kind: "delivery" }];
+    case "hosting": return [{ text: category === "app" ? "The login of the store account" : category === "software" ? "Access to the place where it will run" : "The login for the domain and hosting", kind: "delivery" }];
     case "approval": return [{ text: `Time set aside by the person who approves: ${v}`, kind: "approval" }];
     case "quality": return /^(?:available )?in \p{L}+/iu.test(v) ? [{ text: `The text in every language: ${v}`, kind: "content" }] : [];
     case "features": {
@@ -240,7 +242,7 @@ export function analyseDependencies({ points, deliverables, delivery, category, 
     for (const x of waiting) if (upOf(true)(k).includes(x)) place(x, [...path, k]);
     placed.add(k);
     const n = byKey.get(k)!;
-    order.push({ key: k, unblocks: n.blocks, why: IMPACT[n.point.decision as DecisionId]?.why ?? "" });
+    order.push({ key: k, unblocks: n.blocks, why: n.point.extra?.why ?? IMPACT[n.point.decision as DecisionId]?.why ?? "" });
   };
   for (const k of waiting) place(k, []);
   return { nodes, edges, circles: findCircles(edges), order };

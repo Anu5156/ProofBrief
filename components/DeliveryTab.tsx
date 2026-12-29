@@ -14,6 +14,10 @@ type Props = {
   onLog: (text: string, pointKey: string) => void;
   onDeliverable: (id: string, done: boolean) => void;
   onShow: (pointId: string) => void;
+  /** Usual for this project type, and not in the project yet. */
+  usual: string[];
+  typeName: string;
+  onSuggest: (name: string) => void;
 };
 type View = "criteria" | "tests" | "handover";
 const VIEWS: [View, string][] = [["criteria", "Criteria"], ["tests", "Tests"], ["handover", "Handover"]];
@@ -24,7 +28,7 @@ const NEEDS: Record<State, string> = {
   agreed: "Agreed",
 };
 
-export function DeliveryTab({ title, delivery: d, onWork, onLog, onDeliverable, onShow }: Props) {
+export function DeliveryTab({ title, delivery: d, onWork, onLog, onDeliverable, onShow, usual, typeName, onSuggest }: Props) {
   const [view, setView] = useState<View>("criteria");
   const [only, setOnly] = useState<State | "all">("all");
   const met = d.conditions.filter((c) => c.met).length;
@@ -71,6 +75,13 @@ export function DeliveryTab({ title, delivery: d, onWork, onLog, onDeliverable, 
           </div>
           {units.map((u) => <UnitCard key={u.id} unit={u} {...{ onWork, onLog, onDeliverable, onShow }} />)}
           {!d.units.length && <p className="soft">Nothing is confirmed yet, so there is nothing to check.</p>}
+          {usual.length > 0 && filter === "all" && (
+            <section className="fields" aria-label="Usual deliverables">
+              <div className="section-head"><h3>Usual for this project type</h3></div>
+              <p className="soft">Clients often expect these in a project such as “{typeName}”. Nobody has asked for them yet. If you suggest one, it becomes a question for the client.</p>
+              <ul className="usual">{usual.map((x) => <li key={x}><span>{x}</span><button className="link" type="button" aria-label={`Suggest to the client: ${x}`} onClick={() => onSuggest(x)}>Suggest</button></li>)}</ul>
+            </section>
+          )}
           {d.open.length > 0 && filter === "all" && (
             <section className="fields" aria-labelledby="open-title">
               <div className="section-head"><h3 id="open-title">Can&apos;t be checked yet</h3></div>

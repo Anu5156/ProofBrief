@@ -1,8 +1,9 @@
 import type { Language } from "../language";
 import type { Category } from "../project";
+import type { AnalyzeRequest } from "../schema";
 import type { DecisionId } from "./checklist";
 
-export type Context = { language: Language; category: Category };
+export type Context = { language: Language; category: Category; template?: AnalyzeRequest["template"] };
 
 /** A suggestion, from the AI or from a rule. Nothing here is trusted yet. */
 export type Candidate = {

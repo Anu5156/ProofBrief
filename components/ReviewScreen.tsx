@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { analyze } from "@/lib/api";
+import { analyze, prepare } from "@/lib/api";
+import { detectTemplate } from "@/lib/template-data";
 import { addRequirement, buildBrief, SECTION_IDS, type BriefInput, type NewRequirement, type SectionId } from "@/lib/brief";
 import { buildDelivery, NO_WORK, type Work } from "@/lib/delivery";
 import { guessId, link, linkNumbered, readTurns, type Effect, type Round } from "@/lib/conversation";
@@ -15,7 +16,7 @@ import { detectLanguage, LANGUAGES } from "@/lib/language";
 import { compare, describeChange, firstLabels, type Entry } from "@/lib/history";
 import { deliverablesOf, editValue, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
 import { buildQuestions, listText, MOST, pick, type Choice } from "@/lib/questions";
-import { CATEGORIES, detectCategory, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
+import { CATEGORIES, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
 import type { Analysis, Quote } from "@/lib/schema";
 import { BriefTab } from "./BriefTab";
 import { GraphTab } from "./GraphTab";
@@ -25,7 +26,7 @@ import { ScopeTab } from "./ScopeTab";
 import { DeliveryTab } from "./DeliveryTab";
 import { CopyButton } from "./CopyButton";
 import { Dialog } from "./Dialog";
-import { DetailsFields, type Details } from "./Fields";
+import { DetailsFields, type Details, type TypeList } from "./Fields";
 import { Gem } from "./Gem";
 import { Logo } from "./Logo";
 import { NAMES } from "./names";
@@ -36,7 +37,7 @@ import { ReviewTab } from "./ReviewTab";
 const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"] as const;
 type Tab = (typeof TABS)[number];
 
-type Props = { project: Project; analysis: Analysis; onClose: () => void };
+type Props = { project: Project; analysis: Analysis; types: TypeList; onTypes: (id: string) => void; onClose: () => void };
 
 export function ReviewScreen(props: Props) {
   const { onClose } = props;
@@ -58,7 +59,7 @@ export function ReviewScreen(props: Props) {
   const [overview, setOverview] = useState<string | null>(null);
   const [order, setOrder] = useState<SectionId[]>(SECTION_IDS);
   /** Criteria, tests and checklists: only what the user did. The rest is written from the points. */
-  const [work, setWork] = useState<Work>(NO_WORK);
+  const [myWork, setWork] = useState<Work>(NO_WORK);
   /** Questions the user ticked, unticked or removed. */
   const [choices, setChoices] = useState<Record<string, Choice>>({});
   const [rounds, setRounds] = useState<Round[]>([]);
@@ -66,7 +67,11 @@ export function ReviewScreen(props: Props) {
   /** Requirement numbers. They only ever grow, so REQ-004 always means the same thing. */
   const [given, setGiven] = useState<Ids>(() => giveIds({}, points));
   /** Dependencies the user added or removed, and what is ready. */
-  const [edits, setEdits] = useState<Edits>(NO_EDITS);
+  const [myEdits, setEdits] = useState<Edits>(NO_EDITS);
+  // What the project type adds. It is laid under the user's own changes, and never mixed with them.
+  const edits: Edits = { ...myEdits, template: project.used?.links };
+  const work: Work = { ...myWork, template: project.used?.criteria };
+  const patterns = project.used?.patterns;
   /** What the user decided about risks, and when each one came and went. */
   const [riskLog, setRiskLog] = useState<RiskLog>(NO_RISKS);
   /** A "what if" that touches nothing else, and the requests that came out of one. */
@@ -166,7 +171,7 @@ export function ReviewScreen(props: Props) {
     });
   });
 
-  const risks = findRisks({ dependencies, deliverables: shown, delivery, scope, changes, messages: project.messages });
+  const risks = findRisks({ dependencies, deliverables: shown, delivery, scope, changes, messages: project.messages, patterns });
   useEffect(() => {
     if (!busy) setRiskLog((l) => track(l, risks, points, localNow()));
   });
@@ -177,7 +182,7 @@ export function ReviewScreen(props: Props) {
     if (!busy) setMoves((m) => record(m, readiness, { messages: project.messages.map((x) => x.id), versions: scope.versions.length, at: localNow() }));
   });
 
-  const base: Base = { points, deliverables, category, language: questionLanguage, work, edits, scope, changes, messages: project.messages };
+  const base: Base = { points, deliverables, category, language: questionLanguage, work, edits, scope, changes, messages: project.messages, patterns };
   const simulation = tab === "Scope" && ops.length ? simulate(base, ops) : null;
   /** The only way from a simulation into the project: a request that the client approved. */
   function applyRequest(id: string) {
@@ -276,7 +281,9 @@ export function ReviewScreen(props: Props) {
     const cause = gone
       ? `Removed message ${numberIn(project.messages, gone)} (${SOURCES[gone.source].toLowerCase()}).`
       : added ? `Added message ${numberIn(messages, added)} (${SOURCES[added.source].toLowerCase()}).` : "Changed the messages.";
-    return recheck({ ...project, messages }, cause);
+    // The type stays the same, unless we couldn't tell it before.
+    const next = { ...project, messages };
+    return recheck(project.template === "auto" && project.used?.id === "custom" ? prepare(next, props.types.all) : next, cause);
   }
 
   function onTabKey(e: KeyboardEvent) {
@@ -333,7 +340,7 @@ export function ReviewScreen(props: Props) {
           />
           <p>
             <span className="pid">{project.id}</span>
-            <span>{project.type || CATEGORIES[category].name}</span>
+            <span>{project.used?.name ?? CATEGORIES[category].name}</span>
             <span>{project.language === "auto" ? language.label : LANGUAGES[project.language]}</span>
             <button className="link" type="button" disabled={busy} onClick={() => setEditing(true)}>Edit details</button>
           </p>
@@ -387,12 +394,15 @@ export function ReviewScreen(props: Props) {
           <EditDetails
             project={project}
             busy={busy}
-            detected={{ category: detectCategory(allText), language: language.label }}
+            types={props.types}
+            onTypes={props.onTypes}
+            detected={{ type: detectTemplate(allText, props.types.all).name, language: language.label }}
             onCancel={() => setEditing(false)}
             onSave={async (details) => {
-              const changed = (["category", "type", "language"] as const).some((k) => details[k] !== project[k]);
-              if (changed) await recheck({ ...project, ...details }, "Changed the project details.");
-              else setProject({ ...project, ...details });
+              const next = prepare({ ...project, ...details }, props.types.all);
+              const changed = details.language !== project.language || JSON.stringify(next.used) !== JSON.stringify(project.used);
+              if (changed) await recheck(next, "Changed the project details.");
+              else setProject(next);
               setEditing(false);
             }}
           />
@@ -420,7 +430,7 @@ export function ReviewScreen(props: Props) {
             <BriefTab
               {...input}
               onDownload={() => {
-                const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.type };
+                const info = { id: project.id, title, category: CATEGORIES[category].name, type: project.used?.name ?? project.type };
                 download(`${project.id}.json`, JSON.stringify(briefJson(info, project.messages, points, shown, history, buildBrief(input), delivery, { ...scope, changes }, ids, dependencies, riskList, readiness, requests), null, 2), "application/json");
               }}
               onEdit={(id, text) => act(id, (p) => editValue(p, text, questionLanguage))}
@@ -490,6 +500,9 @@ export function ReviewScreen(props: Props) {
               delivery={delivery}
               onWork={setWork}
               onLog={log}
+              typeName={project.used?.name ?? ""}
+              usual={(project.used?.deliverables ?? []).filter((x) => !points.some((p) => [p.value, p.proposal, p.field, ...p.deliverables].some((v) => v.trim().toLowerCase() === x.toLowerCase())))}
+              onSuggest={(name) => add({ section: "deliverables", name, value: name, origin: "proposal", note: "" })}
               onDeliverable={(id, done) => setDeliverables((all) => all.map((d) => (d.id === id ? { ...d, done } : d)))}
               onShow={show}
             />
@@ -598,11 +611,13 @@ function EditDetails(props: {
   project: Project;
   busy: boolean;
   detected: Parameters<typeof DetailsFields>[0]["detected"];
+  types: TypeList;
+  onTypes: (id: string) => void;
   onSave: (d: Details) => Promise<void>;
   onCancel: () => void;
 }) {
-  const { title, category, type, language } = props.project;
-  const [value, setValue] = useState<Details>({ title, category, type, language });
+  const { title, template, language } = props.project;
+  const [value, setValue] = useState<Details>({ title, template, language });
   const [error, setError] = useState("");
   return (
     <Dialog title="Project details" onClose={props.onCancel}>
@@ -617,8 +632,8 @@ function EditDetails(props: {
           }
         }}
       >
-        <DetailsFields value={value} detected={props.detected} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
-        <p className="soft">A new category or language checks the messages again. Your edits stay.</p>
+        <DetailsFields value={value} detected={props.detected} types={props.types} onTypes={() => props.onTypes(value.template === "auto" ? (props.project.used?.id ?? "website") : value.template)} onChange={(patch) => setValue((v) => ({ ...v, ...patch }))} />
+        <p className="soft">If the type, its questions or the language changed, saving checks the messages again. Your edits stay.</p>
         <p className="error" role="alert">{error}</p>
         <div className="actions">
           <button className="btn" type="submit" disabled={props.busy}>{props.busy ? "Checking…" : "Save details"}</button>

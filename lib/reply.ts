@@ -62,7 +62,7 @@ export function reportOn(rounds: Round[], turns: Turn[], points: EditablePoint[]
         const words = from && (point.origin === "client" || point.origin === "answered") ? point.quote!.text : "";
         // "What must work, and who will approve it?" asks for two things.
         const approver = item.decision === "done" && item.text === ask("done", language, category) && !points.some((p) => p.decision === "approval" && p.status === "confirmed");
-        const next = approver ? ask("approval", language, category) : (FOLLOW_UPS[point.decision as DecisionId]?.[language] ?? "");
+        const next = approver ? ask("approval", language, category) : (point.extra ? "" : (FOLLOW_UPS[point.decision as DecisionId]?.[language] ?? ""));
         return { ...base, outcome: approver ? "partly" : "answered", words, number: from?.number ?? 0, reason: approver ? "They didn't say who approves the work." : words ? "" : "Settled outside this reply.", next, needed: approver };
       }
       for (const t of replies) {

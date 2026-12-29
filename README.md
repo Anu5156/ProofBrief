@@ -106,6 +106,10 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 | **Graph** | ProofGraph: the full trace of every requirement, what depends on what, and what to settle first |
 | **History** | What each message changed, and a comparison of any two moments |
 
+**Project types:** website, mobile app, web application, software, UI/UX, graphic design, logo, branding, digital marketing,
+content, AI, data analytics, consulting, e-commerce, video, or your own. Each one brings its own questions, usual deliverables,
+dependencies, acceptance criteria and warning signs. You can change every type, and share it as a file.
+
 It reads English best. It also knows common phrases in Hindi and Kannada, and can write its questions in all three.
 
 ## Run it
@@ -127,9 +131,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 543 tests of the rules
+npm test                          # 596 tests of the rules
 npx playwright install chromium   # the first time only
-npm run e2e                       # 98 browser tests, laptop and phone
+npm run e2e                       # 100 browser tests, laptop and phone
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -140,7 +144,7 @@ The browser tests use a stand-in for Gemini that makes mistakes on purpose, such
 app/          Page, styles and one API route: POST /api/analyze
 components/   The screens
 lib/engine/   Reading and checking: evidence, rules, Gemini, vague words, contradictions
-lib/          One file for each part: brief, questions, reply, scope, delivery, graph, dependencies, risks, readiness, simulator
+lib/          One file for each part: brief, questions, reply, scope, delivery, graph, dependencies, risks, readiness, simulator, project types
 tests/        Tests of the rules
 e2e/          Browser tests and the stand-in for Gemini
 ```
@@ -152,7 +156,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 | Frontend | Next.js 16, React 19, TypeScript, plain CSS |
 | Backend | One Next.js route, with every answer checked by Zod |
 | AI | Google Gemini, with our own rules as a fallback |
-| Database | None. Nothing is stored |
+| Database | None. Projects are never stored. Your own project types stay in your browser |
 | Tests | Vitest and Playwright |
 
 ## Known limits

@@ -10,6 +10,7 @@ import type { Language } from "./language";
 import { keyOf, mergeDeliverables, relabel, sentence, type Deliverable, type EditablePoint } from "./points";
 import type { Category } from "./project";
 import { measure, type Readiness } from "./readiness";
+import type { RiskPattern } from "./template";
 import { findRisks, type Risk } from "./risks";
 import { findChanges, snapshot, type Change, type Scope, type Version } from "./scope";
 
@@ -25,7 +26,7 @@ export type Op =
 export type World = { points: EditablePoint[]; deliverables: Deliverable[]; delivery: Delivery; dependencies: Dependencies; readiness: Readiness; risks: Risk[] };
 export type Base = {
   points: EditablePoint[]; deliverables: Deliverable[]; category: Category; language: Language;
-  work: Work; edits: Edits; scope: Scope; changes: Change[]; messages: { id: string }[];
+  work: Work; edits: Edits; scope: Scope; changes: Change[]; messages: { id: string; text?: string }[]; patterns?: RiskPattern[];
 };
 
 export function build(b: Base): World {
@@ -37,7 +38,7 @@ export function build(b: Base): World {
   return {
     points: b.points, deliverables, delivery, dependencies,
     readiness: measure({ points: b.points, dependencies, delivery, scope: b.scope, changes: b.changes }),
-    risks: findRisks({ dependencies, deliverables, delivery, scope: b.scope, changes: b.changes, messages: b.messages }),
+    risks: findRisks({ dependencies, deliverables, delivery, scope: b.scope, changes: b.changes, messages: b.messages, patterns: b.patterns }),
   };
 }
 
@@ -182,7 +183,7 @@ export function simulate(base: Base, ops: Op[]): Simulation {
     questions: [...new Set(rows.flatMap((r) => {
       if (r.unclear) return [will.get(r.key)!.question];
       const first = r.gone ? ASK.remove(r.before === OPEN ? r.name : r.before) : r.isNew ? ASK.add(r.after) : r.before === OPEN ? ASK.settle(r.after) : ASK.change(r.before, r.after);
-      const more = r.gone ? undefined : FOLLOW_UPS[r.decision as DecisionId]?.[base.language];
+      const more = r.gone || will.get(r.key)?.extra ? undefined : FOLLOW_UPS[r.decision as DecisionId]?.[base.language];
       return [first, ...(more ? [more] : [])];
     }))],
   };

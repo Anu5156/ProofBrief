@@ -1,6 +1,7 @@
 import type { Language } from "../language";
 import type { Category } from "../project";
 import type { DecisionId } from "./checklist";
+import type { Context } from "./types";
 
 // Questions for the client, in the client's language.
 // The Hindi and Kannada lines were drafted with AI. A fluent speaker should check them.
@@ -93,6 +94,10 @@ const BY_CATEGORY: Partial<Record<Category, Partial<Record<DecisionId, Record<La
     pages: { en: "Which screens do you need?", hi: "ऐप में कौन-कौन सी स्क्रीन चाहिए?", kn: "ಆ್ಯಪ್‌ನಲ್ಲಿ ಯಾವ ಯಾವ ಸ್ಕ್ರೀನ್‌ಗಳು ಬೇಕು?" },
     hosting: { en: "Do you already have Google Play or App Store accounts, or should we set them up?", hi: "क्या आपके पास Google Play या App Store अकाउंट है, या हम बनाएँ?", kn: "ನಿಮ್ಮ ಬಳಿ Google Play ಅಥವಾ App Store ಖಾತೆ ಇದೆಯೇ, ಅಥವಾ ನಾವು ಮಾಡಬೇಕೇ?" },
   },
+  software: {
+    pages: { en: "Which screens do you need?", hi: "इसमें कौन-कौन सी स्क्रीन चाहिए?", kn: "ಇದರಲ್ಲಿ ಯಾವ ಯಾವ ಸ್ಕ್ರೀನ್‌ಗಳು ಬೇಕು?" },
+    hosting: { en: "Where should it run, and who has the accounts for that?", hi: "यह कहाँ चलेगा, और उसके अकाउंट किसके पास हैं?", kn: "ಇದು ಎಲ್ಲಿ ಚಲಿಸಬೇಕು, ಮತ್ತು ಅದರ ಖಾತೆಗಳು ಯಾರ ಬಳಿ ಇವೆ?" },
+  },
   design: {
     pages: { en: "Which sizes and file formats do you need?", hi: "आपको कौन से साइज़ और फ़ाइल फ़ॉर्मेट चाहिए?", kn: "ನಿಮಗೆ ಯಾವ ಅಳತೆ ಮತ್ತು ಫೈಲ್ ಫಾರ್ಮ್ಯಾಟ್‌ಗಳು ಬೇಕು?" },
   },
@@ -107,6 +112,9 @@ const BY_CATEGORY: Partial<Record<Category, Partial<Record<DecisionId, Record<La
 
 export const ask = (id: DecisionId, language: Language, category: Category): string =>
   BY_CATEGORY[category]?.[id]?.[language] ?? QUESTIONS[language][id];
+
+/** The same, with the wording of a template if it has its own. */
+export const askIn = (id: DecisionId, ctx: Context): string => ctx.template?.rename.find((r) => r.id === id)?.question || ask(id, ctx.language, ctx.category);
 
 type WithWord = Record<Language, (w: string) => string>;
 export const ASK_ABOUT = {

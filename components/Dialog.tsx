@@ -1,8 +1,9 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 /** The browser's own modal: it traps focus, closes with Escape and returns focus afterwards. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, wide, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const id = useId();
   useEffect(() => {
     const box = ref.current;
     box?.showModal();
@@ -11,8 +12,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   return (
     <dialog
       ref={ref}
-      className="sheet dialog"
-      aria-labelledby="dialog-title"
+      className={wide ? "sheet dialog wide" : "sheet dialog"}
+      aria-labelledby={id}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -20,7 +21,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       onClick={(e) => e.target === ref.current && onClose()}
     >
       <div>
-        <h2 id="dialog-title">{title}</h2>
+        <h2 id={id}>{title}</h2>
         {children}
       </div>
     </dialog>

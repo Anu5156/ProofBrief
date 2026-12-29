@@ -73,11 +73,11 @@ export function buildQuestions(points: EditablePoint[], language: Language, edge
     out.push({
       id: keyOf(p.original), point: p, also: [], text,
       level: levelOf(p),
-      blocks: impact?.blocks ?? false,
-      why: p.conflict ? "The client gave two different answers. If you pick the wrong one, the work is wrong." : (impact?.why ?? ""),
+      blocks: p.extra ? p.extra.level === "critical" : (impact?.blocks ?? false),
+      why: p.conflict ? "The client gave two different answers. If you pick the wrong one, the work is wrong." : (p.extra?.why ?? impact?.why ?? ""),
       after: [...new Set(parents(p).map((x) => x.field))],
       // Our suggestion is a yes or no question, so there is nothing to follow up.
-      followUp: p.proposal || p.conflict ? "" : (FOLLOW_UPS[p.decision as DecisionId]?.[language] ?? ""),
+      followUp: p.proposal || p.conflict || p.extra ? "" : (FOLLOW_UPS[p.decision as DecisionId]?.[language] ?? ""),
       answered: alreadyAnswered(p, points),
     });
   }

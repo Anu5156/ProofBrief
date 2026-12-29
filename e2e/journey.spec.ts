@@ -208,12 +208,12 @@ test("warns about meaningless and unsupported text, but lets the user go on", as
   await expect(page.getByText("We found no project details in this message.")).toBeVisible();
 });
 
-test("project title, id, category and language", async ({ page }) => {
+test("project title, id, type and language", async ({ page }) => {
   await page.goto("/");
   await message(page).fill("AI-DOWN Make a logo for my cafe. Budget is ₹8,000.");
   await page.getByText("Project details (optional)").click();
-  await page.getByLabel(/^Category/).selectOption("design");
-  await page.getByLabel(/^Project type/).selectOption("Logo");
+  await expect(page.getByLabel(/^Project type/)).toContainText("Detect (Logo design)");
+  await page.getByLabel(/^Project type/).selectOption("Logo design");
   await page.getByRole("button", { name: "Check this request" }).click();
   await expect(page.getByText(/^PB-\w{8}$/)).toBeVisible();
   await expect(page.locator("#row-pages")).toContainText("Sizes and formats");
@@ -1035,5 +1035,74 @@ test("simulator: try a change, discard it, then make it a request the client app
   await page.getByRole("tab", { name: "History" }).click();
   await page.getByRole("button", { name: "Changes", exact: true }).click();
   await expect(page.locator(".page")).toContainText("Change request CR-001, approved by the client: Call on Friday.");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("project types: special questions, a type of your own, and suggestions", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Café logo" }).click();
+  await expect(page.getByText("Type: Logo design")).toBeVisible();
+  await page.getByText("Project details (optional)").click();
+  await page.getByRole("button", { name: "See or change what each type asks" }).click();
+  const box = page.getByRole("dialog", { name: "Project types" });
+  const pick = box.getByLabel("Project type");
+  await expect(pick).toHaveValue("logo");
+
+  // Change a built-in type. Nothing is lost by accident.
+  await box.getByLabel("Question about Exact name on the logo").fill("How do you spell the name?");
+  await box.getByRole("button", { name: "Close" }).click();
+  await expect(box).toContainText("Your changes aren't saved.");
+  await box.getByRole("group", { name: "Final files" }).getByRole("checkbox").uncheck();
+  await box.getByRole("button", { name: "Add a question" }).click();
+  await box.getByRole("button", { name: "Save type" }).click();
+  await expect(box).toContainText("Some boxes are empty or too long.");
+  await box.getByRole("button", { name: "Remove the question: New question" }).click();
+  await box.getByRole("button", { name: "Save type" }).click();
+  await expect(box).toContainText("Saved.");
+  await expect(pick).toContainText("Logo design (changed)");
+
+  // A type of your own.
+  await box.getByRole("button", { name: "New type" }).click();
+  await box.getByLabel("Name", { exact: true }).fill("Wedding cards");
+  await box.getByLabel(/^Choose it when the message says/).fill("wedding card, invitation");
+  await box.getByRole("button", { name: "Add a question" }).click();
+  await box.getByLabel("Question about the new point").fill("On which date is the wedding?");
+  await box.getByLabel("Short name").fill("Wedding day");
+  await box.getByLabel("How important?").selectOption("critical");
+  await box.getByLabel("Why does it matter?").fill("The cards must arrive long before it.");
+  await box.getByLabel("The risk while it is open").fill("We don't know the wedding day");
+  await box.getByLabel("What to do").first().fill("Ask for the date first.");
+  await box.getByRole("button", { name: "Save type" }).click();
+  await box.getByRole("button", { name: "Close" }).click();
+
+  // They are still there after a reload.
+  await page.reload();
+  await message(page).fill("AI-DOWN We need a printed invitation by 5 March 2027.");
+  await expect(page.getByText("Type: Wedding cards")).toBeVisible();
+  await page.getByRole("button", { name: "Check this request" }).click();
+  await expect(page.getByText("Wedding day").first()).toBeVisible();
+  await page.getByRole("tab", { name: /^Risks/ }).click();
+  await expect(page.getByRole("listitem", { name: "We don't know the wedding day" })).toContainText("The cards must arrive long before it.");
+
+  // The same message as a logo: other questions, and the changed one.
+  await page.getByRole("button", { name: "Edit details" }).click();
+  await page.getByLabel(/^Project type/).selectOption({ label: "Logo design (changed)" });
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy questions" }).click();
+  expect(await clipboard(page)).toContain("How do you spell the name?");
+  await page.getByRole("tab", { name: "Review" }).click();
+  await expect(page.locator("#row-t-name")).toBeVisible();
+  await expect(page.locator("#row-t-files")).toHaveCount(0);
+
+  // A suggestion is a question for the client, not a fact.
+  await page.getByRole("tab", { name: "Delivery" }).click();
+  await page.getByRole("button", { name: "Suggest to the client: Version in one colour" }).click();
+  await expect(page.getByRole("button", { name: "Suggest to the client: Version in one colour" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.locator(".page")).toContainText("Version in one colour");
+  await page.getByRole("tab", { name: "Review" }).click();
+  await expect(page.getByRole("heading", { name: "Confirmed (1)" })).toBeVisible(); // Only the date.
+  await expect(page.getByRole("button", { name: /We suggest “Version in one colour”/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });

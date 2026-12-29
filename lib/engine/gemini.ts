@@ -37,10 +37,11 @@ const OUTPUT_SCHEMA = {
   required: ["points"],
 };
 
-const instructions = (ctx: Context, type: string) => `You read the messages in which a client asks for a project. They are numbered, oldest first. The kind of project is: ${CATEGORIES[ctx.category].name}${type ? `, ${type}` : ""}.
+const instructions = (ctx: Context, type: string) => `You read the messages in which a client asks for a project. They are numbered, oldest first. The kind of project is: ${type || CATEGORIES[ctx.category].name}.
 
 List every requirement that the client states. Give each one the best matching decision:
-${checklistFor(ctx.category).map((d) => `- ${d.id}: ${d.about}`).join("\n")}
+${checklistFor(ctx.category, ctx.template).map((d) => `- ${d.id}: ${d.about}`).join("\n")}
+${ctx.template?.checks.length ? `\nIn a project like this, clients also decide these. Look for them, but list them only if the client wrote about them:\n${ctx.template.checks.map((c) => `- ${c.decision}: ${c.field}`).join("\n")}\n` : ""}
 
 Rules:
 - One requirement per point. Split "a contact form and a gallery" into two points, each with its own quote. Don't split if a part would lose its meaning.

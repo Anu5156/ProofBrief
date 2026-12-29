@@ -91,21 +91,33 @@ const CHANGES: Record<Category, Partial<Record<DecisionId, Partial<Decision> | n
     features: null,
     hosting: null,
   },
+  software: {
+    pages: { field: "Screens", about: "screens or parts of the software", missing: "The client doesn't name the screens." },
+    hosting: { field: "Hosting and access", about: "where it will run, and who owns the accounts", missing: "The client doesn't say where it will run." },
+  },
   other: { pages: null, features: null, hosting: null },
 };
 
-export function checklistFor(category: Category): Decision[] {
+/** A template can leave out a standard decision, or give it another name. */
+type Changes = { skip: string[]; rename: { id: string; field: string }[] };
+const NONE: Changes = { skip: [], rename: [] };
+const named = (d: Decision, t: Changes): Decision => {
+  const field = t.rename.find((r) => r.id === d.id)?.field;
+  return field ? { ...d, field, missing: d.missing && `The client doesn't settle this: ${field}.` } : d;
+};
+
+export function checklistFor(category: Category, t: Changes = NONE): Decision[] {
   return BASE.flatMap((d) => {
     const change = CHANGES[category][d.id];
-    return change === null ? [] : [{ ...d, ...change }];
+    return change === null ? [] : [named({ ...d, ...change }, t)];
   });
 }
 
 /** The ones we ask about when nobody mentions them. */
-export const askedFor = (category: Category): Decision[] => checklistFor(category).filter((d) => d.missing);
+export const askedFor = (category: Category, t: Changes = NONE): Decision[] => checklistFor(category, t).filter((d) => d.missing && !t.skip.includes(d.id));
 
 /** Every decision has a definition, even one that is not asked for this kind of project. */
-export const decision = (id: DecisionId, category: Category): Decision => {
+export const decision = (id: DecisionId, category: Category, t: Changes = NONE): Decision => {
   const base = BASE.find((d) => d.id === id)!;
-  return { ...base, ...(CHANGES[category][id] ?? {}) };
+  return named({ ...base, ...(CHANGES[category][id] ?? {}) }, t);
 };

@@ -1,11 +1,21 @@
+import { resolveLanguage } from "./language";
+import { forRequest, type Template } from "./template";
+import { detectTemplate } from "./template-data";
 import { inOrder, type Project } from "./project";
 import { analysisSchema, quotesMatch, type Analysis, type AnalyzeRequest } from "./schema";
+
+/** Chooses the project type, and keeps a copy of it with the project. */
+export function prepare(p: Project, templates: Template[]): Project {
+  const t = p.template === "auto" ? detectTemplate(p.messages.map((m) => m.text).join("\n"), templates) : (templates.find((x) => x.id === p.template) ?? detectTemplate("", templates));
+  return { ...p, used: t, category: t.base, type: t.name };
+}
 
 export const toRequest = (p: Project, asked: Asked = []): AnalyzeRequest => ({
   messages: inOrder(p.messages).map(({ id, text }) => ({ id, text })),
   category: p.category,
   type: p.type,
   language: p.language,
+  ...(p.used ? { template: forRequest(p.used, resolveLanguage(p.language, p.messages.map((m) => m.text).join("\n"))) } : {}),
   ...(asked.length ? { asked } : {}),
 });
 

@@ -235,6 +235,27 @@ The Formula view in the app is written from the same tables.
 - The score never says that a contract is complete. The notice is on the screen, in the report and in the JSON, and a test checks
   that no level sounds like a legal go-ahead.
 
+### Project types
+
+`lib/template-data.ts` holds 16 built-in types, and `lib/template.ts` says what a type is. For each type there are:
+
+- **Questions** that only this kind of project needs, on top of the standard ones. Standard questions can be left out or reworded.
+- **Usual deliverables**, shown in Delivery. If the user suggests one, it becomes a question for the client, never a fact.
+- **Typical dependencies**, **acceptance criteria** (always "Proposed") and **warning signs** (words such as "guaranteed", shown under
+  Risks with the client's quote).
+
+A type decides what we ask. It never decides what the client said:
+
+- If the client uses a word about a special question, the point is Unclear with that quote. A word is a lead, not an answer. A test
+  tries every word of every type.
+- If nobody mentions it, the point is Missing.
+- Detect chooses the type from the message, with plain code. The user can always pick another one.
+- Every type can be changed, copied, brought back to the original, or saved as a file. A file from somebody else always comes in as a
+  new type, and is checked before it is used.
+- The user's types are kept in the browser (`localStorage`). Projects are never kept.
+- An open project keeps the type as it was when the messages were read. "Edit details" and "Save details" use the new version.
+- The built-in types are general knowledge, written by us with AI. They were not measured on real projects.
+
 ### Vague words
 
 `lib/engine/ambiguity.ts` holds the words, and for each one:

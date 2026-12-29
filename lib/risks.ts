@@ -1,6 +1,9 @@
 import type { Delivery } from "./delivery";
 import type { Dependencies } from "./dependencies";
 import type { DecisionId } from "./engine/checklist";
+import { mention } from "./engine/evidence";
+import { NEGATION } from "./engine/lexicon";
+import type { RiskPattern } from "./template";
 import { IMPACT, type Level } from "./engine/impact";
 import { agreed, inConflict, keyOf, ORIGINS, type Deliverable, type EditablePoint } from "./points";
 import { sentence, standing, type Change, type Scope } from "./scope";
@@ -19,7 +22,7 @@ const RANK = Object.keys(SEVERITIES) as Severity[];
 
 export type Evidence = { text: string; /** Empty if this is not a quote. */ messageId: string };
 /** What the button on a risk does. */
-export type Fix = { do: "ask"; pointId: string } | { do: "review"; pointId: string } | { do: "ready"; needId: string } | { do: "go"; tab: "Delivery" | "Scope" | "Graph" };
+export type Fix = { do: "ask"; pointId: string } | { do: "review"; pointId: string } | { do: "ready"; needId: string } | { do: "go"; tab: "Delivery" | "Scope" | "Graph" | "Questions" };
 export const fixLabel = (f: Fix): string => (f.do === "ask" ? "Ask the client" : f.do === "ready" ? "It's ready now" : f.do === "review" ? "Open in the review" : `Open ${f.tab}`);
 export type Risk = {
   /** Stays the same while the cause is the same. */
@@ -76,10 +79,12 @@ const SEVERAL = /\b(?:and|both|team|board|committee|partners|everyone|all of)\b|
 
 export type RiskInput = {
   dependencies: Dependencies; deliverables: Deliverable[]; delivery: Delivery;
-  scope: Scope; changes: Change[]; messages: { id: string }[];
+  scope: Scope; changes: Change[]; messages: { id: string; text?: string }[];
+  /** Warning signs of this project type. */
+  patterns?: RiskPattern[];
 };
 
-export function findRisks({ dependencies: d, deliverables, delivery, scope, changes, messages }: RiskInput): Risk[] {
+export function findRisks({ dependencies: d, deliverables, delivery, scope, changes, messages, patterns = [] }: RiskInput): Risk[] {
   const out: Risk[] = [];
   const nodes = new Map(d.nodes.map((n) => [n.key, n]));
   const byPoint = new Map(d.nodes.map((n) => [n.point.id, n.point]));
@@ -100,16 +105,17 @@ export function findRisks({ dependencies: d, deliverables, delivery, scope, chan
       const held = n.blocks.map((k) => nodes.get(k)!.point.field);
       const rule = OPEN[p.decision as DecisionId];
       const clash = inConflict(p);
-      const start = clash ? "high" : START[impact.level];
+      const level = p.extra?.level ?? impact.level;
+      const start = clash ? "high" : START[level];
       // One step up if other requirements can't go on without it.
       const severity = held.length ? RANK[Math.max(0, RANK.indexOf(start) - 1)] : start;
-      const kind = { critical: "This is one of the most important decisions.", important: "This decision matters, but some work can start without it.", optional: "This can be settled later." }[impact.level];
+      const kind = { critical: "This is one of the most important decisions.", important: "This decision matters, but some work can start without it.", optional: "This can be settled later." }[level];
       add(n.key, p, {
         category: clash ? "conflict" : rule.category, severity,
         because: `${clash ? "The client gave answers that can't both be true." : kind}${held.length ? ` It holds up ${held.join(", ")}.` : ""}`,
-        title: clash ? `Two different answers: ${small(p.field)}` : rule.title(p.field, p.status === "missing" && !p.proposal),
-        why: `${p.reason} ${impact.why}`.trim(),
-        actions: clash ? ["Ask the client which answer counts. Don't pick one yourself."] : [rule.action],
+        title: clash ? `Two different answers: ${small(p.field)}` : p.extra ? p.extra.risk : rule.title(p.field, p.status === "missing" && !p.proposal),
+        why: `${p.reason} ${p.extra?.why ?? impact.why}`.trim(),
+        actions: clash ? ["Ask the client which answer counts. Don't pick one yourself."] : [p.extra?.action ?? rule.action],
         fix: clash ? { do: "review", pointId: p.id } : { do: "ask", pointId: p.id },
       });
     }
@@ -150,6 +156,12 @@ export function findRisks({ dependencies: d, deliverables, delivery, scope, chan
     if (now === "waiting" || now === "asked") add(c.id, p, { category: "approval", severity: "medium", because: "You can't start on it until both sides agree.", title: `A change waits for an answer: ${small(c.field)}`, why: `${sentence(c)}. It isn't part of the agreed scope yet.`, evidence, actions: ["Remind the client, and don't start on it before they answer."], fix: { do: "go", tab: "Scope" } });
     // An unclear request is already a risk of its own.
     else if (now === "new" && c.mayAdd && (!c.point || c.point.status === "confirmed")) add(c.id, p, { category: "growth", severity: "medium", because: "It differs from the scope you both approved.", title: `This may add work: ${small(c.field)}`, why: `${sentence(c)}. ${c.mayAdd}`, evidence, actions: ["Decide in ScopeGuard, and get the client's answer in writing."], fix: { do: "go", tab: "Scope" } });
+  }
+
+  // Words that often lead to trouble in this kind of project.
+  for (const x of patterns) {
+    const said = messages.flatMap((m) => { const q = mention(m.text ?? "", x.words); return q && !NEGATION.test(q.text) ? [{ text: q.text, messageId: m.id }] : []; });
+    if (said.length) add(`sign:${x.title}`, null, { category: "growth", severity: x.severity, because: "The client's words match a warning sign for this project type.", title: x.title, why: x.why, evidence: said, actions: [x.action], fix: { do: "go", tab: "Questions" } });
   }
 
   for (const c of d.circles) {

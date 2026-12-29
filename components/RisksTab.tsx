@@ -82,7 +82,7 @@ function Card({ x, numberOf, onChoose, onReopen, onFix, onShow }: Props & { x: L
       <dl>
         <div><dt>Evidence</dt><dd>{r.evidence.map((e, i) => (e.messageId && numberOf(e.messageId) > 0 && r.pointId && state !== "resolved"
           ? <span key={i}><button className="link" type="button" onClick={() => onShow(r.pointId)}>“{e.text}”</button> <span className="soft">message {numberOf(e.messageId)}</span></span>
-          : <span key={i}>{e.messageId ? `“${e.text}”` : e.text}</span>))}</dd></div>
+          : <span key={i}>{e.messageId ? `“${e.text}”` : e.text}{numberOf(e.messageId) > 0 && <span className="soft"> message {numberOf(e.messageId)}</span>}</span>))}</dd></div>
         <div><dt>Why {SEVERITIES[r.severity].toLowerCase()}</dt><dd>{r.because}</dd></div>
         {state !== "resolved" && <div><dt>What to do</dt><dd>{r.actions.join(" ")}</dd></div>}
         {(state === "accepted" || state === "dismissed") && <div><dt>{STATES[state]}</dt><dd>{x.note}</dd></div>}

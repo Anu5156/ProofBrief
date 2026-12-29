@@ -1,4 +1,5 @@
 import type { LanguageChoice } from "./language";
+import type { Template } from "./template";
 
 export const MAX_CHARS = 5000;
 export const MAX_MESSAGES = 20;
@@ -10,6 +11,7 @@ export const CATEGORIES = {
   design: { name: "Design", types: ["Logo", "Brand identity", "Poster or flyer", "Packaging", "Social media designs", "Other design"] },
   content: { name: "Writing and marketing", types: ["Website text", "Articles", "Social media posts", "Email campaign", "Other writing"] },
   video: { name: "Video and photo", types: ["Promo video", "Event video", "Short videos", "Animation", "Photo shoot"] },
+  software: { name: "Software", types: [] },
   other: { name: "Something else", types: [] },
 } as const;
 export type Category = keyof typeof CATEGORIES;
@@ -38,6 +40,10 @@ export type Project = {
   title: string;
   category: "auto" | Category;
   type: string;
+  /** The id of a project type template, or "auto". */
+  template: string;
+  /** The template as it was when the messages were read. Later edits to it don't change an open project. */
+  used: Template | null;
   language: LanguageChoice;
   messages: Message[];
 };
@@ -58,7 +64,7 @@ export const newMessage = (text: string, source: Source = "chat", receivedAt = l
 });
 
 export const newProject = (): Project => ({
-  id: newProjectId(), title: "", category: "auto", type: "", language: "auto", messages: [],
+  id: newProjectId(), title: "", category: "auto", type: "", template: "auto", used: null, language: "auto", messages: [],
 });
 
 /** Oldest first. Messages with the same time stay in the order they were added. */

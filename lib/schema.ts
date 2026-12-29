@@ -1,7 +1,11 @@
 import { z } from "zod";
+import { DECISION_IDS } from "./engine/checklist";
 import { CATEGORY_IDS, MAX_CHARS, MAX_MESSAGES, MAX_TOTAL } from "./project";
 
 // The contract between the frontend and POST /api/analyze.
+
+/** Why a decision of a template matters. */
+const extra = { level: z.enum(["critical", "important", "optional"]), why: z.string().max(200), risk: z.string().max(140), action: z.string().max(200) };
 
 export const requestSchema = z
   .object({
@@ -13,6 +17,15 @@ export const requestSchema = z
     category: z.enum(["auto", ...CATEGORY_IDS]),
     type: z.string().max(60),
     language: z.enum(["auto", "en", "hi", "kn"]),
+    /** What the project type adds to the standard questions. It is the user's own list, not the client's words. */
+    template: z.object({
+      skip: z.array(z.enum(DECISION_IDS)).max(24),
+      rename: z.array(z.object({ id: z.enum(DECISION_IDS), field: z.string().max(60), question: z.string().max(300) })).max(24),
+      checks: z.array(z.object({
+        id: z.string().regex(/^t-[a-z0-9-]{1,40}$/), decision: z.enum(DECISION_IDS), field: z.string().min(1).max(60), question: z.string().min(1).max(300),
+        words: z.array(z.string().min(1).max(40)).max(30), ...extra,
+      })).max(20),
+    }).optional(),
     /** Questions we sent to the client, in the order they were numbered. Helps the AI to read "2. UPI only". */
     asked: z.array(z.object({ decision: z.string().max(40), text: z.string().max(300) })).max(10).optional(),
   })
@@ -92,6 +105,8 @@ export const pointSchema = z
     foundBy: z.array(z.enum(["ai", "rules"])),
     /** Items for the deliverables checklist, if the point names any. */
     deliverables: z.array(z.string()),
+    /** Only on a decision that a project type template asks for. */
+    extra: z.object(extra).optional(),
   })
   .refine((p) => p.status === "missing" || p.quote !== null, { message: "Confirmed and unclear points need a quote" })
   .refine((p) => p.conflict === p.rivals.length > 1 && !(p.conflict && p.status === "confirmed"), { message: "A conflict needs two statements, and stays open" })

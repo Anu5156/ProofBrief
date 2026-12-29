@@ -1,7 +1,7 @@
 import { explain, findVague } from "./ambiguity";
 import type { DecisionId } from "./checklist";
 import { AMOUNT, FULL_DATE, LOOSE_DATE, MONEY_TALK, NEGATION, TAKE_OUT, WAY } from "./lexicon";
-import { ask, ASK_ABOUT, type AskAbout } from "./phrases";
+import { askIn, ASK_ABOUT, type AskAbout } from "./phrases";
 import { clauseAround, sentenceCase } from "./text";
 import type { Candidate, Context } from "./types";
 
@@ -264,7 +264,7 @@ export function ruleCandidates(texts: string[], ctx: Context): Candidate[] {
       ({ about, ...found }) => ({
         ...found,
         message,
-        question: about ? ASK_ABOUT[about[0]][ctx.language](about[1]) : ask(found.decision, ctx.language, ctx.category),
+        question: about ? ASK_ABOUT[about[0]][ctx.language](about[1]) : askIn(found.decision, ctx),
       }),
     ),
   );

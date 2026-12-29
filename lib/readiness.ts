@@ -77,7 +77,7 @@ export function measure({ points, dependencies: d, delivery, scope, changes }: {
       return { name: p.field, weight, score: written ? WRITTEN : REPORTED, why: written ? "The client wrote it." : "It rests on your word, not on the client's.", action: written ? "" : "Ask the client to write it, so you have proof.", fix: { do: "review", pointId: p.id } };
     }
     const clash = inConflict(p);
-    return { name: p.field, weight, score: p.status === "unclear" && !clash ? UNCLEAR : NOTHING, why: p.reason, action: clash ? "Ask the client which answer counts." : actionFor(p.decision as DecisionId), fix: clash ? { do: "review", pointId: p.id } : { do: "ask", pointId: p.id } };
+    return { name: p.field, weight, score: p.status === "unclear" && !clash ? UNCLEAR : NOTHING, why: p.reason, action: clash ? "Ask the client which answer counts." : (p.extra?.action ?? actionFor(p.decision as DecisionId)), fix: clash ? { do: "review", pointId: p.id } : { do: "ask", pointId: p.id } };
   };
 
   const acceptance: Draft[] = [];

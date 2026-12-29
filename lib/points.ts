@@ -1,3 +1,4 @@
+import { isExtra } from "./template";
 import { sameMeaning } from "./engine/evidence";
 import { ASK_ABOUT } from "./engine/phrases";
 import { words } from "./engine/text";
@@ -184,7 +185,7 @@ export const byTopic = (points: EditablePoint[]): [Topic, EditablePoint[]][] =>
     .filter(([, group]) => group.length > 0);
 
 /** Two different answers about time or money can sink a project, so they are always critical. */
-export const levelOf = (p: EditablePoint): Level => (p.conflict ? "critical" : (IMPACT[p.decision as DecisionId]?.level ?? "important"));
+export const levelOf = (p: EditablePoint): Level => (p.conflict ? "critical" : (p.extra?.level ?? IMPACT[p.decision as DecisionId]?.level ?? "important"));
 
 /** Open points, the ones that matter most first. */
 export const openQuestions = (points: EditablePoint[]): EditablePoint[] =>
@@ -194,7 +195,7 @@ export const openQuestions = (points: EditablePoint[]): EditablePoint[] =>
 
 /** What a point is about, even after its id changes when messages are added or removed. */
 export const keyOf = (p: Point): string =>
-  isMany(p.decision) && p.quote
+  isMany(p.decision) && p.quote && !isExtra(p.id)
     // The first words about it. The main quote can change when a later message settles the point.
     ? `${p.decision}:${p.trail[0]?.messageId ?? p.quote.messageId}:${p.trail[0]?.start ?? p.quote.start}`
     : p.id;

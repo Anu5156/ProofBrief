@@ -3,7 +3,7 @@ import { explain, findVague, type Vague } from "./ambiguity";
 import { clash } from "./clash";
 import { askedFor, decision, DECISION_IDS } from "./checklist";
 import { AMOUNT, CHANGE, FULL_DATE, HEDGE, LIMIT, NEGATION, TAKE_OUT } from "./lexicon";
-import { ask, ASK_ABOUT } from "./phrases";
+import { askIn, ASK_ABOUT } from "./phrases";
 import { splitCompound } from "./split";
 import { clauseAround, findQuote, sameWord, sentenceAround, sentenceCase, words } from "./text";
 import type { Candidate, Context } from "./types";
@@ -104,6 +104,20 @@ type Kept = Point & { decision: Candidate["decision"]; at: number };
 const overlaps = (a: Kept, id: string, q: Quote) =>
   [a.quote, ...a.others].some((o) => o !== null && o.messageId === id && o.start < q.end && q.start < o.end);
 
+/** The first place where the client uses one of these words, with the part of the sentence around it. */
+export function mention(text: string, list: string[]): (Quote & { word: string }) | null {
+  if (!list.length) return null;
+  const find = new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((w) => w.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+")).join("|")})(?:s|es)?(?![\\p{L}\\p{N}\\p{M}])`, "iu");
+  const m = find.exec(text);
+  if (!m) return null;
+  const clause = clauseAround(text, m.index, m.index + m[0].length).trim();
+  const at = clause.length <= 90 ? text.lastIndexOf(clause, m.index) : -1;
+  return at >= 0 && at + clause.length >= m.index + m[0].length ? { word: m[0], text: clause, start: at, end: at + clause.length } : { word: m[0], text: m[0], start: m.index, end: m.index + m[0].length };
+}
+
+/** Where the questions of a template come among the standard ones. */
+const PRIORITY = { critical: 21, important: 31, optional: 59 };
+
 /** Things a client can ask for in one message and drop in the next. */
 const CAN_DROP = new Set<string>(["pages", "features", "deliverables", "integrations", "technology", "quality"]);
 
@@ -146,7 +160,7 @@ export function checkEvidence(
     const { id, text } = messages[at];
     const here = { messageId: id, ...quote };
     c = keepMeaning(c, quote);
-    const d = decision(c.decision, ctx.category);
+    const d = decision(c.decision, ctx.category, ctx.template);
     const problem = doubt(c, quote, text);
     const value = problem ? "" : c.value.trim();
     const same = kept.filter((p) => p.decision === c.decision);
@@ -166,7 +180,7 @@ export function checkEvidence(
         Object.assign(last, { status: p.status, value: p.value, deliverables: [...p.deliverables], because: kind === "updated" ? change : "" }, last.kind === "repeated" ? { kind, words: quote.text, start: quote.start } : {}, kind === "updated" ? { because: change } : {});
       } else p.trail.push({ messageId: id, words: quote.text, start: quote.start, kind, status: p.status, value: p.value, deliverables: [...p.deliverables], because: kind === "updated" ? change : "" });
     };
-    const mention = (p: Kept, kind: TrailStep["kind"] = "repeated") => {
+    const again = (p: Kept, kind: TrailStep["kind"] = "repeated") => {
       p.others.push(here);
       alsoFound(p);
       note(p, kind);
@@ -241,14 +255,14 @@ export function checkEvidence(
         // "Modern" and "clean" are one conversation about style, not two.
         const news = ambiguities.some((a) => !openStyle.ambiguities.some((x) => x.word.toLowerCase() === a.word.toLowerCase()));
         addWords(openStyle, ambiguities);
-        return mention(openStyle, news ? "unclear" : "repeated");
+        return again(openStyle, news ? "unclear" : "repeated");
       }
       // The client said this before. Keep one point, with every place they said it.
       const twin = same.find((p) => sameThing(p.value || p.quote!.text, c.value || quote.text) && isNo(p.value) === isNo(value));
       if (twin) {
         // The clear mention becomes the main quote.
         if (twin.status === "unclear" && !problem) return settle(twin, twin.at < at ? "clarified" : "repeated", [twin.quote!, ...twin.others]);
-        return mention(twin);
+        return again(twin);
       }
     }
     if (!d.many && same.length) {
@@ -259,16 +273,16 @@ export function checkEvidence(
           if (change && before.at < at) contradict(before, "The client may have changed their mind, but gives nothing definite.");
           return;
         }
-        if (before.conflict) return mention(before);
+        if (before.conflict) return again(before);
         // A second vague word, such as "clean" after "modern".
         const news = ambiguities.some((a) => !before.ambiguities.some((x) => x.word.toLowerCase() === a.word.toLowerCase()));
         addWords(before, ambiguities);
-        return mention(before, news ? "unclear" : "repeated");
+        return again(before, news ? "unclear" : "repeated");
       }
-      if (before.conflict) return change && after(before) ? settle(before, "updated") : mention(before, "contradicted");
+      if (before.conflict) return change && after(before) ? settle(before, "updated") : again(before, "contradicted");
       // A definite answer replaces a vague one, for example a date that follows "ASAP".
       if (before.status !== "confirmed") return settle(before, before.at < at ? "clarified" : "repeated");
-      if (sameThing(before.value, value)) return mention(before);
+      if (sameThing(before.value, value)) return again(before);
       if (change && before.at < at && c.decision !== "project") return settle(before, "updated");
       return;
     }
@@ -296,7 +310,7 @@ export function checkEvidence(
       trail: [],
       ambiguities,
       reason: problem?.reason ?? (c.reason || SAID),
-      question: c.question.trim() || (c.decision === "features" ? ASK_ABOUT.feature[ctx.language](sentenceCase(quote.text.replace(LEAD_IN, ""))) : null) || ask(d.id, ctx.language, ctx.category),
+      question: c.question.trim() || (c.decision === "features" ? ASK_ABOUT.feature[ctx.language](sentenceCase(quote.text.replace(LEAD_IN, ""))) : null) || askIn(d.id, ctx),
       priority: d.priority,
       deliverables: problem ? [] : c.deliverables.filter((x) => x.trim() && !unsupportedWord(x, quote.text)),
     };
@@ -306,7 +320,7 @@ export function checkEvidence(
 
   const place = (isRule: boolean) => (c: Candidate): Placed[] => {
     const found = locate(c);
-    if (!found && !isRule) rejected.push({ field: c.field.trim() || decision(c.decision, ctx.category).field, value: c.value.trim(), quote: c.quote.trim() });
+    if (!found && !isRule) rejected.push({ field: c.field.trim() || decision(c.decision, ctx.category, ctx.template).field, value: c.value.trim(), quote: c.quote.trim() });
     return found ? [{ c, isRule, ...found }] : [];
   };
   // Message by message, the way the client wrote them. In each message the AI goes first, then our rules.
@@ -332,14 +346,32 @@ export function checkEvidence(
 
   // Check 4: every decision with no point at all is missing.
   const covered = new Set(kept.map((p) => p.decision));
-  const missing: Point[] = askedFor(ctx.category)
+  const missing: Point[] = askedFor(ctx.category, ctx.template)
     .filter((d) => !covered.has(d.id))
     .map((d) => ({
       id: d.id, decision: d.id, field: d.field, value: "", status: "missing", quote: null, others: [], conflict: false, rivals: [], trail: [], ambiguities: [], checks: null, inferred: null, foundBy: [],
-      reason: d.missing, question: ask(d.id, ctx.language, ctx.category), priority: d.priority, deliverables: [],
+      reason: d.missing, question: askIn(d.id, ctx), priority: d.priority, deliverables: [],
     }));
+  // The decisions that the project type adds. A word about one is a lead, not an answer, so it is never more than Unclear.
+  const extras = (ctx.template?.checks ?? []).flatMap((t): Point[] => {
+    const says = messages.flatMap((m, at) => { const words = mention(m.text, t.words); return words ? [{ at, id: m.id, ...words }] : []; });
+    if (kept.some((p) => p.decision === t.decision && [p.quote!, ...p.others].some((q) => mention(q.text, t.words)))) return [];
+    const [first, ...rest] = says;
+    const quote = (q: (typeof says)[number]) => ({ messageId: q.id, text: q.text, start: q.start, end: q.end });
+    return [{
+      id: t.id, decision: t.decision, field: t.field, value: "", others: rest.map(quote), conflict: false, rivals: [], ambiguities: [], inferred: null, question: t.question, priority: PRIORITY[t.level], deliverables: [],
+      extra: { level: t.level, why: t.why, risk: t.risk, action: t.action },
+      ...(first
+        ? {
+          status: "unclear" as const, quote: quote(first), checks: { found: true as const, supported: null, definite: false }, foundBy: ["rules" as const], reason: `The client mentions “${first.word}”, but we can't tell what they decided.`,
+          trail: says.map((q, i) => ({ messageId: q.id, words: q.text, start: q.start, kind: i ? "repeated" as const : "new" as const, status: "unclear" as const, value: "", deliverables: [], because: "" })),
+        }
+        : { status: "missing" as const, quote: null, checks: null, foundBy: [], trail: [], reason: `The client says nothing about this: ${t.field.toLowerCase()}.` }),
+    }];
+  });
+
   const order: string[] = [...DECISION_IDS];
-  const points = [...kept.map(({ at: _at, ...p }) => p), ...missing].sort(
+  const points = [...kept.map(({ at: _at, ...p }) => p), ...missing, ...extras].sort(
     (a, b) => order.indexOf(a.decision) - order.indexOf(b.decision),
   );
   return { points, rejected };
