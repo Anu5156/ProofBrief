@@ -164,13 +164,6 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - The client has no login. The user records what the client approved, and when.
 - On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
 
-## Roadmap
-
-- [x] Round 1: plan
-- [x] Working app with tests
-- [ ] Test with the real Gemini API
-- [ ] Put it online
-- [ ] Try it with real freelancers and clients
 
 ## Team Shaurya
 
