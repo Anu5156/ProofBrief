@@ -5,7 +5,7 @@ import type { Point } from "./schema";
 
 export type Entry = {
   at: string;
-  who: "ProofBrief" | "You";
+  who: "ProofBrief" | "You" | "Client";
   /** The point it is about, or null for the whole project. */
   point: string | null;
   text: string;

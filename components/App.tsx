@@ -11,6 +11,7 @@ import { PasteScreen } from "./PasteScreen";
 import { ReviewScreen, type Kept } from "./ReviewScreen";
 import { Dashboard } from "./Dashboard";
 import * as box from "@/lib/workspace";
+import { closeShare, type Share } from "@/lib/share";
 import type { TypeList } from "./Fields";
 import { Templates } from "./Templates";
 
@@ -113,6 +114,14 @@ export function App() {
     setProjects(readAll());
   };
 
+  /** Deleting a project also removes what its review links put on the server. */
+  const remove = (id: string) => {
+    let links: Share[] = [];
+    try { links = (box.load(localStorage, id)?.state as { links?: Share[] } | undefined)?.links ?? []; } catch { /* Nothing to remove. */ }
+    for (const link of links) closeShare(link, true).catch(() => { /* It expires by itself. */ });
+    change(() => box.remove(localStorage, id));
+  };
+
   return (
     <>
       {page?.name === "new" && <PasteScreen saved={projects.length} onProjects={() => go("projects")} types={types} onTypes={setEditing} onStart={start} />}
@@ -122,7 +131,7 @@ export function App() {
           onOpen={(id) => go(`p/${id}`)}
           onNew={() => go("new")}
           onArchive={(id, on) => change(() => box.setArchived(localStorage, id, on))}
-          onDelete={(id) => change(() => box.remove(localStorage, id))}
+          onDelete={remove}
         />
       )}
       {page?.name === "project" && (
@@ -136,7 +145,7 @@ export function App() {
           onDelete={() => {
             const { id } = page.open.project;
             fresh.current = null;
-            change(() => box.remove(localStorage, id));
+            remove(id);
             go("projects");
           }}
         />

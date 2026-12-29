@@ -103,9 +103,12 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 | **Delivery** | Acceptance criteria, tests, tasks and handover checklists |
 | **Risks** | What to check, how serious it is, the proof, and what to do. Accept or dismiss each one, with a report |
 | **Readiness** | A score for how clear the project is, with its formula and what to do next. It is not legal advice |
+| **Decisions** | Decision records linked to requirements and the client's words. Only a named person can approve one; an old one is superseded, never deleted |
+| **Client** | A private, expiring review link. The client answers, approves or asks for changes; nothing changes until you accept it |
+| **Export** | Ten documents as Word, print or PDF, and copied text, with sources, date and version |
 | **Write** | Ten kinds of client message, for WhatsApp or email, in a friendly, formal or concise tone. You edit, copy and send them yourself |
 | **Graph** | ProofGraph: the full trace of every requirement, what depends on what, and what to settle first |
-| **History** | What each message changed, and a comparison of any two moments |
+| **History** | What each message changed, saved versions, a comparison of any two, and restore |
 
 **Your projects:** a dashboard with each project's status, readiness, progress, open questions, approvals, scope changes,
 contradictions and risks. You can search, filter, sort, archive and delete. Projects are saved in your browser only.
@@ -135,9 +138,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 608 tests of the rules
+npm test                          # 647 tests of the rules
 npx playwright install chromium   # the first time only
-npm run e2e                       # 104 browser tests, laptop and phone
+npm run e2e                       # 112 browser tests, laptop and phone
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -158,9 +161,9 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 | Layer | Choice |
 | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, plain CSS |
-| Backend | One Next.js route, with every answer checked by Zod |
+| Backend | Next.js routes for the AI check and the review links, with every input checked by Zod |
 | AI | Google Gemini, with our own rules as a fallback |
-| Database | None. Projects and your own project types are saved in your browser (`localStorage`) |
+| Database | None. Projects are saved in your browser (`localStorage`). Review links are small files on the server, in `.data/` |
 | Tests | Vitest and Playwright |
 
 ## Known limits
@@ -169,7 +172,11 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - Our own rules know common phrases only. Without Gemini, unusual wording is missed.
 - Hindi and Kannada lines were drafted with AI, and a fluent speaker still has to check them.
 - Projects live in one browser. They don't move to another device, clearing browser data removes them, and they aren't encrypted. Download the brief to keep a copy.
-- The client has no login. The user records what the client approved, and when.
+- The client has no login. The name on a reply isn't verified, so check it came from them before you accept it.
+- Review links need a server with a disk that lasts, such as your own machine or a virtual server. They don't work on serverless hosting such as Vercel. A `localhost` link opens only on the same computer.
+- Making a link puts a copy of the brief on that server until a week after it expires. Set `REVIEW_DIR` to choose the folder.
+- Replies are checked while the app is open. There are no email notifications.
+- The app keeps the last 20 versions of a project.
 - On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
 
 

@@ -5,7 +5,7 @@ import { allowedStatuses, inConflict, isAdded, isChanged, ORIGINS, type Editable
 import type { Status } from "@/lib/schema";
 import type { Message } from "@/lib/project";
 import { Conflict } from "./Conflict";
-import { Entries } from "./HistoryTab";
+import { Entries } from "./Entries";
 import { NAMES } from "./names";
 
 type Props = {

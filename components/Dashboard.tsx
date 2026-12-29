@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { checkShare, type Share } from "@/lib/share";
 import { when } from "@/lib/project";
 import { arrange, percent, SORTS, STATUSES, type Filter, type Saved, type Sort, type Status } from "@/lib/workspace";
 import { Dialog } from "./Dialog";
@@ -14,13 +15,29 @@ type Props = {
 
 const GROUPS = [
   ["questions", "Unresolved questions"], ["confirmed", "Confirmed requirements"], ["unclear", "Unclear requirements"], ["missing", "Missing requirements"],
-  ["approvals", "Pending approvals"], ["changes", "New scope changes"], ["contradictions", "Unresolved contradictions"],
+  ["approvals", "Pending approvals"], ["replies", "Client replies to look at"], ["changes", "New scope changes"], ["contradictions", "Unresolved contradictions"],
 ] as const;
 const TOTALS = [["questions", "Unresolved questions"], ["approvals", "Pending approvals"], ["changes", "New scope changes"], ["contradictions", "Contradictions"]] as const;
 
 export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Props) {
   const [f, setFilter] = useState<Filter>({ search: "", status: "all", type: "", shelf: "active", sort: "recent" });
   const [deleting, setDeleting] = useState<Saved | null>(null);
+  /** Projects whose review link has replies that haven't been opened yet. */
+  const [arrived, setArrived] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let gone = false;
+    for (const p of projects.filter((x) => !x.archived)) {
+      for (const link of (p.state as { links?: Share[] }).links ?? []) {
+        if (Date.parse(link.expiresAt) + 7 * 86_400_000 < Date.now()) continue;
+        checkShare(link).then((v) => {
+          const more = v.responses.length - link.responses.length;
+          if (!gone && more > 0) setArrived((a) => ({ ...a, [link.id]: more }));
+        }, () => { /* Offline, or removed from the server. */ });
+      }
+    }
+    return () => { gone = true; };
+  }, [projects]);
+  const fresh = (p: Saved) => ((p.state as { links?: Share[] }).links ?? []).reduce((n, l) => n + (arrived[l.id] ?? 0), 0);
   const set = (patch: Partial<Filter>) => setFilter((x) => ({ ...x, ...patch }));
 
   const active = projects.filter((p) => !p.archived);
@@ -37,7 +54,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Prop
       </header>
       <main className="dash">
         <h1>Your projects</h1>
-        <p className="soft">Saved only in this browser. On a shared computer, delete them when you finish.</p>
+        <p className="soft">Saved in this browser. Only a client review link puts a copy on the server. On a shared computer, delete projects when you finish.</p>
 
         {projects.length === 0 ? (
           <div className="sheet page">
@@ -49,7 +66,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Prop
           <>
             <ul className="totals" aria-label="Totals for active projects">
               <li><b>{active.length}</b> Active {active.length === 1 ? "project" : "projects"}</li>
-              {TOTALS.map(([key, label]) => <li key={key}><b>{active.reduce((n, p) => n + p.summary[key].length, 0)}</b> {label}</li>)}
+              {TOTALS.map(([key, label]) => <li key={key}><b>{active.reduce((n, p) => n + (p.summary[key]?.length ?? 0), 0)}</b> {label}</li>)}
             </ul>
 
             <form className="sheet dash-filters" role="search" onSubmit={(e) => e.preventDefault()}>
@@ -84,20 +101,21 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete }: Prop
                       <span className="state" data-s={s.status}>{STATUSES[s.status]}</span>
                     </div>
                     <p className="soft">{s.type} · {p.id} · changed <time dateTime={p.updatedAt}>{when(p.updatedAt)}</time></p>
+                    {fresh(p) > 0 && <p className="good" role="status">New reply from your client. Open the project to read it.</p>}
                     <dl className="facts">
                       <div><dt>Readiness</dt><dd>{s.readiness} of 100</dd></div>
                       <div><dt>Progress</dt><dd>{s.work.of ? <><progress max={100} value={done} aria-label={`Progress of ${s.title}`} /> {s.work.done} of {s.work.of} done</> : "No work listed yet"}</dd></div>
                       <div><dt>Requirements</dt><dd>{s.confirmed.length} confirmed, {s.unclear.length} unclear, {s.missing.length} missing</dd></div>
-                      <div><dt>Waiting</dt><dd>{s.questions.length} questions, {s.approvals.length} approvals</dd></div>
+                      <div><dt>Waiting</dt><dd>{s.questions.length} questions, {s.approvals.length} approvals{!!s.replies?.length && `, ${s.replies.length} replies to look at`}</dd></div>
                       <div><dt>Changes</dt><dd>{s.changes.length} scope {s.changes.length === 1 ? "change" : "changes"}, {s.contradictions.length} {s.contradictions.length === 1 ? "contradiction" : "contradictions"}</dd></div>
                       <div><dt>Risks</dt><dd>{s.risks.high} high, {s.risks.medium} medium, {s.risks.low} low</dd></div>
                     </dl>
                     <details>
                       <summary>See what is open and settled</summary>
-                      {GROUPS.map(([key, label]) => s[key].length > 0 && (
+                      {GROUPS.map(([key, label]) => (s[key]?.length ?? 0) > 0 && (
                         <section key={key}>
-                          <h3>{label} ({s[key].length})</h3>
-                          <ul>{s[key].map((x, i) => <li key={i}>{x}</li>)}</ul>
+                          <h3>{label} ({s[key]!.length})</h3>
+                          <ul>{s[key]!.map((x, i) => <li key={i}>{x}</li>)}</ul>
                         </section>
                       ))}
                       {s.risks.top.length > 0 && <section><h3>Biggest risks</h3><ul>{s.risks.top.map((x, i) => <li key={i}>{x}</li>)}</ul></section>}

@@ -5,7 +5,7 @@ import { printAs } from "@/lib/print";
 import { CopyButton } from "./CopyButton";
 import { DependencyView, type DependencyProps } from "./DependencyView";
 import { Gem } from "./Gem";
-import { Entries } from "./HistoryTab";
+import { Entries } from "./Entries";
 import { NAMES } from "./names";
 
 type Props = { graph: Graph; title: string; projectId: string; onShow: (pointId: string) => void; onGo: (where: Problem["where"], key: string) => void; dependencies: DependencyProps };

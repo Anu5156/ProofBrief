@@ -303,12 +303,38 @@ budgets or dates become one Unclear point that shows both.
 
 ## Saved projects and the dashboard
 
-- `lib/workspace.ts` saves each project in `localStorage` after every change. Nothing is sent to a server.
+- `lib/workspace.ts` saves each project in `localStorage` after every change. Only a review link, made by the user, sends a copy of the brief to the server.
 - A saved entry is checked before it is opened. A damaged one is left in place and not listed.
 - The address bar holds only the project's random id, so a refresh or the Back button stays in place.
 - Status, in this order: scope changed, waiting for approval, needs answers (something important or contradicting is open), clarifying, done, in progress (scope approved), ready to agree.
 - Progress counts the work marked done on the Delivery tab.
 - If two tabs edit the same project, the last change wins.
+
+## Decisions
+
+- `lib/decisions.ts`. A decision is proposed, awaiting client approval, approved, rejected or superseded, and every status change is kept with who and when.
+- Approving or rejecting needs a person's name and how they said it. The AI reader has no code path to a decision.
+- A replaced decision stays approved until its replacement is approved. Then it is marked superseded.
+- A decision is flagged when a requirement behind it changes or has an open scope change.
+
+## Versions
+
+- `lib/versions.ts`. A version is saved at the start, when the conversation or approved scope changes, before a restore, and when the user asks.
+- Comparing shows added, removed and modified lines, requirements, labels, criteria, scope, decisions and messages, in words as well as colour.
+- Restoring puts back the brief, requirements, conversation and criteria. It never removes history, decisions or approved scope.
+
+## Documents
+
+- `lib/documents.ts` builds each export from the open project. The screen, the copied text, the Word file and print all come from the same data.
+- `lib/docx.ts` writes the Word file itself, without a library. PDF is made by the browser's print dialog.
+
+## Client review links
+
+- The link is `/review/<id>#<key>`. The part after `#` isn't sent to the server by the browser; the page sends the key in a header.
+- The server stores hashes of the key, the owner's key and the optional access code. Ten wrong codes lock the link.
+- The client gets the brief, open questions, requirements, deliverables and decisions awaiting approval. Risks, notes and history are not sent.
+- Each item in a reply waits for the freelancer to accept it or set it aside. A change request is added as a message, so ScopeGuard compares it with the approved scope. The approved scope is saved only by the freelancer.
+- Deleting a project removes its links from the server.
 
 ## Input and projects
 

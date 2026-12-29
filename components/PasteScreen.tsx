@@ -174,7 +174,7 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
           <p className="privacy">
             <strong>Before you check:</strong> the text goes to Google&apos;s Gemini AI, and Google
             may use it to improve its products. Remove names, phone numbers and other private
-            details. Projects are saved in this browser only, not on our server.
+            details. Projects are saved in this browser. A copy of a brief goes to our server only if you make a client review link.
           </p>
         </form>
       </main>

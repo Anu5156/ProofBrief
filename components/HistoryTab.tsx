@@ -8,19 +8,8 @@ import { Statements } from "./Conflict";
 import { Gem } from "./Gem";
 import { Effects } from "./Effects";
 import { LinkAnswer } from "./LinkAnswer";
-
-export function Entries({ entries }: { entries: Entry[] }) {
-  return (
-    <ol className="entries">
-      {entries.map((e, i) => (
-        <li key={i}>
-          <span className="stamp">{e.who}, <time dateTime={e.at}>{when(e.at)}</time></span>
-          <span>{e.text}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
+import { Entries } from "./Entries";
+import { Versions, type VersionProps } from "./Versions";
 
 type Props = {
   entries: Entry[];
@@ -33,8 +22,9 @@ type Props = {
   onAnswer: (pointId: string, value: string, answer: Quote, number: number) => void;
   onUnlink: (p: EditablePoint, messageId: string) => void;
   onReject: (e: Effect, reject: boolean) => void;
+  saved: VersionProps;
 };
-type View = "conversation" | "compare" | "changes";
+type View = "conversation" | "compare" | "changes" | "versions";
 
 export function HistoryTab(props: Props) {
   const [view, setView] = useState<View>("conversation");
@@ -43,7 +33,7 @@ export function HistoryTab(props: Props) {
       <div className="page-head">
         <h2>History</h2>
         <div className="switch" role="group" aria-label="History view">
-          {([["conversation", "Conversation"], ["compare", "Compare"], ["changes", "Changes"]] as const).map(([id, name]) => (
+          {([["conversation", "Conversation"], ["compare", "Compare"], ["changes", "Changes"], ["versions", "Versions"]] as const).map(([id, name]) => (
             <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{name}</button>
           ))}
         </div>
@@ -53,12 +43,13 @@ export function HistoryTab(props: Props) {
       {view === "changes" && (
         <>
           <p className="soft">
-            Every change to the messages and labels, newest first. Entries can&apos;t be edited. The history is lost when
-            you close the page, so download the JSON from the Brief tab if you need a copy.
+            Every change to the messages and labels, newest first. Entries can&apos;t be edited. The history is saved with
+            the project in this browser.
           </p>
           <Entries entries={props.entries.filter((e) => !e.quiet).reverse()} />
         </>
       )}
+      {view === "versions" && <Versions {...props.saved} />}
     </div>
   );
 }

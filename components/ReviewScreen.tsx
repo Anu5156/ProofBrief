@@ -16,7 +16,7 @@ import { detectLanguage, LANGUAGES } from "@/lib/language";
 import { compare, describeChange, firstLabels, type Entry } from "@/lib/history";
 import { deliverablesOf, editValue, inConflict, levelOf, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
 import { buildQuestions, listText, MOST, pick, type Choice } from "@/lib/questions";
-import { CATEGORIES, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
+import { CATEGORIES, inOrder, localNow, MAX_MESSAGES, MAX_TOTAL, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
 import type { Analysis, Quote } from "@/lib/schema";
 import { BriefTab } from "./BriefTab";
 import { GraphTab } from "./GraphTab";
@@ -35,9 +35,20 @@ import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
 import { ComposeTab, NEW_WRITER, type Writer } from "./ComposeTab";
 import type { Facts } from "@/lib/compose";
 import { statusOf, type Summary } from "@/lib/workspace";
+import { create, move as moveDecision, refusal, STATUS, type Decision } from "@/lib/decisions";
+import { STANDING } from "@/lib/delivery";
+import { addVersion, type Content, type Version } from "@/lib/versions";
+import { itemKey, itemsOf } from "@/lib/review";
+import { checkShare, closeShare, createShare, outdated, outdatedDecision, refreshed, snapshotOf, type Share } from "@/lib/share";
+import type { Sources } from "@/lib/documents";
+import { reqId } from "@/lib/graph";
+import { when } from "@/lib/project";
+import { DecisionsTab, type Requirement } from "./DecisionsTab";
+import { ExportTab } from "./ExportTab";
+import { ClientTab } from "./ClientTab";
 import { ReviewTab } from "./ReviewTab";
 
-const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Write", "Graph", "History"] as const;
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Decisions", "Client", "Risks", "Readiness", "Write", "Graph", "History", "Export"] as const;
 type Tab = (typeof TABS)[number];
 
 /** A saved project, as it was on this screen. */
@@ -45,7 +56,11 @@ export type Kept = Partial<{
   points: EditablePoint[]; deliverables: Deliverable[]; history: Entry[]; overview: string | null; order: SectionId[]; myWork: Work;
   choices: Record<string, Choice>; rounds: Round[]; given: Ids; myEdits: Edits; riskLog: RiskLog; ops: Op[]; effect: string;
   requests: Request[]; moves: Moves; scope: Scope; wrong: string[]; letter: Letter; writer: Writer;
+  decisions: Decision[]; versions: Version<Restorable>[]; links: Share[];
 }>;
+
+/** What restoring a version puts back. */
+type Restorable = { messages: Message[]; analysis: Analysis; points: EditablePoint[]; deliverables: Deliverable[]; overview: string | null; order: SectionId[]; myWork: Work };
 
 type Props = {
   project: Project; analysis: Analysis; kept?: Kept; types: TypeList; onTypes: (id: string) => void;
@@ -102,6 +117,11 @@ export function ReviewScreen(props: Props) {
   const [wrong, setWrong] = useState<string[]>(kept.wrong ?? []);
   const [letter, setLetter] = useState<Letter>(kept.letter ?? NEW_LETTER);
   const [writer, setWriter] = useState<Writer>(kept.writer ?? NEW_WRITER);
+  const [decisions, setDecisions] = useState<Decision[]>(kept.decisions ?? []);
+  const [versions, setVersions] = useState<Version<Restorable>[]>(kept.versions ?? []);
+  const [links, setLinks] = useState<Share[]>(kept.links ?? []);
+  const [sharing, setSharing] = useState(false);
+  const [shareProblem, setShareProblem] = useState("");
   const [saveProblem, setSaveProblem] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [tab, setTab] = useState<Tab>("Review");
@@ -259,8 +279,169 @@ export function ReviewScreen(props: Props) {
     contradictions: conflicts.map((p) => p.field),
     work: { done: delivery.units.filter((u) => u.progress === "Done").length, of: delivery.units.length },
   };
+  const values: Record<string, string> = Object.fromEntries(live.map((p) => [keyOf(p.original), p.value || p.proposal]));
+  const requirements: Requirement[] = live.map((p) => {
+    const key = keyOf(p.original);
+    return { key, id: reqId(ids[key]), name: p.field, value: values[key], confirmed: p.status === "confirmed", messageId: p.quote?.messageId ?? "", words: p.quote?.text ?? "" };
+  });
+
+  /** Everything a version keeps to compare with. */
+  const content: Content = {
+    title,
+    lines: buildBrief(input).sections.flatMap((s) => [
+      ...(s.text ? [{ key: `${s.id}:text`, text: `${s.title}: ${s.text}` }] : []),
+      ...s.lines.map((l, i) => ({ key: `${s.id}:${l.name || l.value}:${l.name ? "" : i}`, text: `${s.title}: ${l.name ? `${l.name}: ` : ""}${l.value}` })),
+    ]),
+    requirements: live.map((p) => ({ key: keyOf(p.original), id: reqId(ids[keyOf(p.original)]), field: p.field, value: p.value || p.proposal, status: p.status, origin: p.origin })),
+    messages: inOrder(project.messages).map((m) => ({ key: m.id, text: m.text })),
+    criteria: delivery.units.flatMap((u) => u.criteria.map((c) => ({ key: c.id, text: `${u.name}: ${c.text} (${STANDING[c.standing]})` }))),
+    scope: (version?.items ?? []).map((i) => ({ key: i.key, text: `${i.field}: ${i.value}` })),
+    decisions: decisions.map((d) => ({ key: d.id, text: `${d.id} ${d.title} (${STATUS[d.status]})` })),
+  };
+  const restorable = (): Restorable => ({ messages: project.messages, analysis, points, deliverables, overview, order, myWork });
+  const saveVersion = (note: string, auto = false) =>
+    setVersions((list) => addVersion(list, { at: localNow(), by: auto ? "ProofBrief" : "You", note, auto, upto: history.length, content, restore: restorable() }));
+
+  // The first version, and one whenever the conversation or the approved scope changes.
+  const last = versions.at(-1);
+  const due = !last ? "First version"
+    : JSON.stringify(last.content.messages) !== JSON.stringify(content.messages) ? "The conversation changed"
+    : JSON.stringify(last.content.scope) !== JSON.stringify(content.scope) ? "The approved scope changed" : "";
+  useEffect(() => {
+    if (due && !busy) saveVersion(due, true);
+  });
+
+  function restore(n: number) {
+    const v = versions.find((x) => x.n === n);
+    if (!v) return;
+    const r = v.restore;
+    saveVersion(`Before restoring version ${n}`);
+    setProject((p) => ({ ...p, messages: r.messages }));
+    setAnalysis(r.analysis);
+    setPoints(r.points);
+    setDeliverables(r.deliverables);
+    setOverview(r.overview);
+    setOrder(r.order);
+    setWork(r.myWork);
+    setSelectedId(r.points[0]?.id ?? "");
+    log(`Restored version ${n}, saved ${when(v.at)}.`);
+  }
+
+  function decide(id: string, to: Decision["status"], by: string, note: string) {
+    setDecisions((all) => moveDecision(all, id, { to, by, note, at: localNow(), values }));
+    log(`${id}: ${STATUS[to].toLowerCase()}${to === "approved" || to === "rejected" ? `, decided by ${by.trim()}. ${note.trim()}` : ""}.`.replace(/\.\.$/, "."));
+  }
+
+  const waiting = links.flatMap((s) => s.responses.flatMap((r) => itemsOf(r, s.snapshot).filter((i) => !s.handled[itemKey(r.at, i)]).map((i) => `${r.name}: ${i.label}`)));
+
+  async function makeLink(from: string, days: number, code: string) {
+    setSharing(true);
+    setShareProblem("");
+    try {
+      const made = await createShare(snapshotOf(input, delivery, decisions, from), days, code);
+      setLinks((l) => [...l, made]);
+      log("Made a review link for the client.");
+    } catch (e) {
+      setShareProblem((e as Error).message);
+    } finally {
+      setSharing(false);
+    }
+  }
+
+  /** Asks the server about links that can still change. */
+  const linksNow = useRef(links);
+  linksNow.current = links;
+  async function checkLinks(tell: boolean) {
+    // A week after it expires, the server removes a link. What it said stays here.
+    for (const s of linksNow.current.filter((x) => Date.parse(x.expiresAt) + 7 * 86_400_000 > Date.now())) {
+      try {
+        const next = refreshed(s, await checkShare(s));
+        if (next === s) continue;
+        const more = next.responses.length - s.responses.length;
+        if (more > 0 && typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try { new Notification("Your client replied", { body: title }); } catch { /* Some phones only allow this from a service worker. */ }
+        }
+        // Keep what was handled while we were waiting.
+        setLinks((l) => l.map((x) => (x.id === s.id ? { ...next, handled: x.handled } : x)));
+      } catch (e) {
+        if (tell) setShareProblem((e as Error).message);
+      }
+    }
+  }
+  useEffect(() => {
+    void checkLinks(false);
+    const timer = setInterval(() => void checkLinks(false), 20_000);
+    return () => clearInterval(timer);
+  }, [links.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mark = (share: Share, at: string, item: Parameters<typeof itemKey>[1], how: "accepted" | "ignored") =>
+    setLinks((l) => l.map((x) => (x.id === share.id ? { ...x, handled: { ...x.handled, [itemKey(at, item)]: how } } : x)));
+
+  /** The only way a client's reply changes the project. The freelancer presses the button for each item. */
+  const accept: Parameters<typeof ClientTab>[0]["onAccept"] = (share, response, item, value) => {
+    const who = response.name;
+    const note = `${who}, on the review link, ${when(response.at)}`;
+    const point = points.find((p) => !p.removed && keyOf(p.original) === item.target);
+    const text = value.trim();
+    // A reply signed "AI" or "system" can't approve anything.
+    const notAllowed = (d: Decision) => refusal({ ...d, status: "proposed" }, { to: "approved", by: who, note, at: "", values });
+    const client = (words: string, key: string | null) => setHistory((h) => [...h, { at: localNow(), who: "Client", point: key, text: `${who}: ${words}` }]);
+
+    if (item.kind === "answer") {
+      if (!point) return "That requirement isn't in the project any more.";
+      if (!text) return "Write what to record.";
+      act(point.id, (p) => relabel(p, { to: "confirmed", value: text, origin: "reported", note }, questionLanguage));
+      client(`answered the question about ${point.field}: “${item.text}”.`, item.target);
+    } else if (item.kind === "requirement") {
+      if (!point) return "That requirement isn't in the project any more.";
+      if (item.verdict === "approve") {
+        const why = outdated(item.was, values[item.target]);
+        const stop = why || notAllowed({ status: "proposed" } as Decision);
+        if (stop) return stop;
+        act(point.id, (p) => (p.status === "confirmed" ? p : relabel(p, { to: "confirmed", value: item.was, origin: "reported", note }, questionLanguage)));
+        const draft = { title: `${point.field}: ${item.was}`.slice(0, 200), detail: "", keys: [item.target], messageId: point.quote?.messageId ?? "", words: point.quote?.text ?? "" };
+        setDecisions((all) => {
+          const next = create(all, draft, localNow());
+          return moveDecision(next, next.at(-1)!.id, { to: "approved", by: who, note: `Approved on the review link, ${when(response.at)}`, at: localNow(), values: { [item.target]: item.was } });
+        });
+        client(`approved ${point.field}: “${item.was}”.`, item.target);
+      } else if (item.verdict === "reject") {
+        act(point.id, (p) => relabel(p, { to: "unclear", note: `${note}: rejected “${item.was}”${item.text ? `. ${item.text}` : ""}` }, questionLanguage));
+        client(`rejected ${point.field}: “${item.was}”.`, item.target);
+      } else {
+        if (!text) return "Write what to record.";
+        act(point.id, (p) => relabel(p, { to: "confirmed", value: text, origin: "reported", note }, questionLanguage));
+        client(`asked to change ${point.field} to “${item.text}”.`, item.target);
+      }
+    } else if (item.kind === "approval") {
+      const d = decisions.find((x) => x.id === item.target);
+      const why = outdatedDecision(d, values) || (item.verdict === "approve" ? notAllowed(d!) : "");
+      if (why) return why;
+      decide(item.target, item.verdict === "approve" ? "approved" : "rejected", who, `On the review link, ${when(response.at)}${item.text ? `: ${item.text}` : ""}`);
+    } else if (item.kind === "deliverable") {
+      client(`said “${item.label}” ${item.ok ? "looks right" : "needs work"}${item.text ? `: ${item.text}` : ""}.`, null);
+    } else {
+      if (!text) return "Write what to record.";
+      // It goes in as a message, so ScopeGuard compares it with the approved scope.
+      if (project.messages.length >= MAX_MESSAGES || project.messages.reduce((n, m) => n + m.text.length, text.length) > MAX_TOTAL) return "This project can't take another message. Remove one in the Review tab first.";
+      // Marked as accepted only once the check has worked.
+      changeMessages([...project.messages, newMessage(text, "chat")]).then(
+        () => {
+          client(`asked for a change: “${item.text}”.`, null);
+          mark(share, response.at, item, "accepted");
+        },
+        () => setShareProblem("We couldn't check the new message, so nothing was added. Try again."),
+      );
+      return "";
+    }
+    mark(share, response.at, item, "accepted");
+    return "";
+  };
+
   const summary: Summary = {
     ...brief,
+    approvals: [...brief.approvals, ...decisions.filter((d) => d.status === "awaiting").map((d) => `${d.id}: waiting for approval`)],
+    replies: waiting.length ? waiting : undefined,
     title,
     type: project.used?.name ?? CATEGORIES[category].name,
     readiness: readiness.score,
@@ -270,13 +451,13 @@ export function ReviewScreen(props: Props) {
       low: openRisks.filter((r) => r.severity === "low").length,
       top: [...openRisks].sort((a, b) => Object.keys(SEVERITIES).indexOf(a.severity) - Object.keys(SEVERITIES).indexOf(b.severity)).slice(0, 3).map((r) => r.title),
     },
-    status: statusOf(brief, openPoints.some((p) => levelOf(p) === "critical"), !!version),
+    status: statusOf({ ...brief, approvals: [...brief.approvals, ...decisions.filter((d) => d.status === "awaiting").map((d) => d.id)], replies: waiting }, openPoints.some((p) => levelOf(p) === "critical"), !!version),
     activity: history.filter((e) => !e.quiet).slice(-5).map(({ at, text }) => ({ at, text })),
     words: project.messages.map((m) => m.text).join("\n"),
   };
 
   // Save after every change. Nothing is saved half way through a new check.
-  const state = { project, analysis, points, deliverables, history, overview, order, myWork, choices, rounds, given, myEdits, riskLog, ops, effect, requests, moves, scope, wrong, letter, writer };
+  const state = { project, analysis, points, deliverables, history, overview, order, myWork, choices, rounds, given, myEdits, riskLog, ops, effect, requests, moves, scope, wrong, letter, writer, decisions, versions, links };
   useEffect(() => {
     if (!busy) setSaveProblem(props.onSave(state, summary));
   });
@@ -389,7 +570,7 @@ export function ReviewScreen(props: Props) {
               tabIndex={tab === t ? 0 : -1}
               onClick={() => setTab(t)}
             >
-              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Risks" ? `Risks (${riskList.filter((x) => x.state === "open").length})` : t === "Readiness" ? `Readiness ${readiness.score}` : t === "Questions" ? `Questions (${questions.length})` : t}
+              {t === "Scope" && changes.length ? `Scope (${changes.length})` : t === "Risks" ? `Risks (${riskList.filter((x) => x.state === "open").length})` : t === "Readiness" ? `Readiness ${readiness.score}` : t === "Questions" ? `Questions (${questions.length})` : t === "Client" && waiting.length ? `Client (${waiting.length})` : t}
             </button>
           ))}
         </div>
@@ -527,6 +708,40 @@ export function ReviewScreen(props: Props) {
               onShow={show}
             />
           )}
+          {tab === "Decisions" && (
+            <DecisionsTab
+              decisions={decisions}
+              requirements={requirements}
+              messages={project.messages}
+              changed={new Set(changes.filter((c) => c.kind !== "settled").map((c) => c.key))}
+              scopeSaved={!!version}
+              onCreate={(draft, replaces) => {
+                setDecisions((all) => create(all, draft, localNow(), replaces));
+                log(`New decision proposed: ${draft.title}.`);
+              }}
+              onMove={decide}
+            />
+          )}
+          {tab === "Client" && (
+            <ClientTab
+              links={links}
+              busy={busy || sharing}
+              problem={shareProblem}
+              onCreate={makeLink}
+              onCheck={() => { setShareProblem(""); void checkLinks(true); }}
+              onClose={(id) => {
+                const s = links.find((x) => x.id === id)!;
+                setShareProblem("");
+                closeShare(s).then(() => {
+                  setLinks((l) => l.map((x) => (x.id === id ? { ...x, revoked: true } : x)));
+                  log("Closed a review link.");
+                }, (e: Error) => setShareProblem(e.message));
+              }}
+              onAccept={accept}
+              onIgnore={(share, response, item) => mark(share, response.at, item, "ignored")}
+            />
+          )}
+          {tab === "Export" && <ExportTab sources={{ input, delivery, scope, changes, risks: riskList, decisions, versions, history, ids, date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }), when } satisfies Sources} />}
           {tab === "Scope" && (
             <ScopeTab
               {...{ scope, changes, title, busy }}
@@ -647,6 +862,7 @@ export function ReviewScreen(props: Props) {
               onAnswer={answer}
               onUnlink={wrongMatch}
               onReject={reject}
+              saved={{ versions, now: content, history, onSave: (note) => saveVersion(note), onRestore: restore }}
             />
           )}
           {tab === "Write" && <ComposeTab writer={writer} facts={facts} language={questionLanguage} onWriter={(patch) => setWriter((w) => ({ ...w, ...patch }))} />}

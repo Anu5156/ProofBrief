@@ -785,3 +785,63 @@ summary { padding: 16px 0; font-weight: 650; }
 @media (max-width: 560px) {
   .totals { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
 }
+
+/* Decisions, versions, exports and client review */
+.records { display: grid; gap: 14px; margin: 18px 0; padding: 0; list-style: none; }
+.record, .ask { padding: 16px 18px; border: 1px solid #c9d1e3; border-radius: 10px; }
+.ask { margin: 16px 0; min-width: 0; }
+.ask > legend { padding: 0 6px; }
+.record h3, .ask h3 { margin: 0; }
+.tag { padding: 3px 10px; border: 1px solid #8a96b3; border-radius: 999px; font-size: .875rem; white-space: nowrap; }
+.tag[data-s="approved"] { border-width: 2px; font-weight: 700; }
+.tag[data-s="superseded"], .tag[data-s="rejected"] { border-style: dashed; }
+.sheet .field-block, .client .field-block { display: block; margin: 12px 0; font-weight: 600; }
+.sheet .field-block :is(input, select, textarea), .client .field-block :is(input, select, textarea) {
+  display: block; width: 100%; margin-top: 6px; padding: 10px 12px; min-height: 46px; border: 1px solid #8a96b3; border-radius: 8px; background: #fff; font: inherit; font-weight: 400;
+}
+.ticks { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 12px 0; padding: 0; border: 0; }
+.ticks legend { margin-bottom: 6px; font-weight: 600; }
+.ticklist { padding: 0; list-style: none; }
+.ticklist li { padding: 4px 0; }
+.row-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.row-form .field-block { flex: 1 1 260px; margin: 0; }
+.delta ul { padding: 0; list-style: none; }
+.delta li { margin: 6px 0; padding: 8px 12px; border-left: 4px solid; overflow-wrap: anywhere; }
+.delta b { margin-right: 8px; }
+.delta ins { text-decoration: none; background: #e3f2e6; }
+.delta del { background: #fbe9e7; }
+.delta .added { border-color: #2e7d46; }
+.delta .removed { border-color: #b3261e; }
+.delta .modified { border-color: #8a5a00; }
+.report { margin-top: 18px; padding: 28px; border: 1px solid #c9d1e3; border-radius: 6px; background: #fff; overflow-wrap: anywhere; }
+.report h1 { margin: 0 0 6px; font-size: 1.6rem; }
+.report h2 { margin: 24px 0 8px; font-size: 1.2rem; }
+.report .meta { color: #505c78; }
+.report .lines { white-space: pre-line; }
+.wide-table { overflow-x: auto; }
+.report table { width: 100%; min-width: 660px; border-collapse: collapse; font-size: .875rem; }
+.report th, .report td { overflow-wrap: break-word; padding: 6px 8px; border: 1px solid #a8b2c8; text-align: left; vertical-align: top; }
+.report th { background: #e4eaf7; }
+.link-text { overflow-wrap: anywhere; }
+.reply { margin-top: 14px; padding-top: 12px; border-top: 1px dashed #8a96b3; }
+.reply ul { padding: 0; list-style: none; }
+.reply-item { margin: 10px 0; padding: 10px 0; border-bottom: 1px solid #e1e6f2; }
+.client { max-width: 820px; margin: 0 auto; padding: 8px 20px 64px; overflow-wrap: anywhere; }
+.client .sheet.page { max-width: none; }
+.client fieldset.ask { margin: 12px 0; }
+
+@media print {
+  .report { margin: 0; padding: 0; border: 0; font-size: 10.5pt; }
+  .report h2 { break-after: avoid; }
+  .report tr, .report li { break-inside: avoid; }
+  .wide-table { overflow: visible; }
+  .report table { min-width: 0; font-size: 8.5pt; }
+  .report th, .report td { overflow-wrap: anywhere; }
+  .report th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+
+/* Thirteen tabs: they always get their own row, and wrap where there is room for two. */
+.tabs { order: 3; width: 100%; }
+.bar { flex-wrap: wrap; }
+.bar > .btn { margin-left: auto; }
+@media (min-width: 561px) { .tabs { flex-wrap: wrap; } }

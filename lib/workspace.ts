@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { analysisSchema } from "./schema";
 
-// Saved projects. They stay in this browser (localStorage) and are never sent anywhere.
+// Saved projects. They stay in this browser (localStorage). Only a review link, made by the user, sends a copy of the brief to the server.
 
 export const PREFIX = "proofbrief.project.";
 
@@ -13,6 +13,7 @@ export const STATUSES = {
   ready: "Ready to agree",
   progress: "In progress",
   done: "Done",
+  replied: "Client replied",
 } as const;
 export type Status = keyof typeof STATUSES;
 
@@ -27,6 +28,8 @@ export const summarySchema = z.object({
   unclear: list,
   missing: list,
   approvals: list,
+  /** What a client sent through a review link and you haven't looked at. */
+  replies: z.array(z.string()).optional(),
   changes: list,
   contradictions: list,
   risks: z.object({ high: count, medium: count, low: count, top: list }),
@@ -56,7 +59,8 @@ const recordSchema = z.object({
 });
 export type Saved = z.infer<typeof recordSchema>;
 
-export function statusOf(s: Pick<Summary, "questions" | "contradictions" | "changes" | "approvals" | "unclear" | "missing" | "work">, critical: boolean, approved: boolean): Status {
+export function statusOf(s: Pick<Summary, "questions" | "contradictions" | "changes" | "approvals" | "unclear" | "missing" | "work"> & { replies?: string[] }, critical: boolean, approved: boolean): Status {
+  if (s.replies?.length) return "replied";
   if (s.changes.length) return "changed";
   if (s.approvals.length) return "approval";
   if (critical || s.contradictions.length) return "answers";
