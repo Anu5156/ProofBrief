@@ -49,9 +49,34 @@ import { DecisionsTab, type Requirement } from "./DecisionsTab";
 import { ExportTab } from "./ExportTab";
 import { LanguageTab } from "./LanguageTab";
 import { TeamTab } from "./TeamTab";
+import { finishTask } from "@/lib/usage";
 import { ClientTab } from "./ClientTab";
 import { ReviewTab } from "./ReviewTab";
 
+const TAB_HELP: Record<(typeof TABS)[number], string> = {
+  Review: "Every point, with the client's words",
+  Brief: "The written brief",
+  Questions: "What to ask next",
+  Scope: "What changed since you agreed",
+  Delivery: "Deliverables and acceptance criteria",
+  Decisions: "What was decided, and who approved it",
+  Client: "Review links and replies",
+  Risks: "What could go wrong",
+  Readiness: "How ready this is to agree",
+  Write: "Draft a message",
+  Graph: "Where each detail came from",
+  History: "Versions and changes",
+  Export: "Documents to download",
+  Language: "Languages, quote check and translation",
+  Team: "Share with your team",
+};
+const WHY_NO_AI = {
+  quota: "The AI's usage limit is reached for now, so only our own rules ran.",
+  timeout: "The AI took too long, so only our own rules ran.",
+  key: "The server's AI key or model was refused, so only our own rules ran.",
+  server: "The AI service had a problem, so only our own rules ran.",
+  unreadable: "The AI's answer couldn't be read, so only our own rules ran.",
+} as const;
 const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Decisions", "Client", "Risks", "Readiness", "Write", "Graph", "History", "Export", "Language", "Team"] as const;
 type Tab = (typeof TABS)[number];
 
@@ -573,6 +598,7 @@ export function ReviewScreen(props: Props) {
               type="button"
               aria-selected={tab === t}
               aria-controls="panel"
+              title={TAB_HELP[t]}
               tabIndex={tab === t ? 0 : -1}
               onClick={() => setTab(t)}
             >
@@ -592,7 +618,7 @@ export function ReviewScreen(props: Props) {
         </button>
       </header>
 
-      <main>
+      <main onClickCapture={(e) => (e.target as Element).closest("button.copy") && finishTask(project.id)}>
         <h1 className="sr-only" ref={heading} tabIndex={-1}>Your request, checked</h1>
         <div className="project">
           <input
@@ -646,7 +672,7 @@ export function ReviewScreen(props: Props) {
         )}
         {analysis.mode === "rules-only" && (
           <p className="notice">
-            <strong>{aiAllowed() ? "The AI reader isn't available, so only our own rules ran." : "You haven't allowed the AI reader, so only our own rules ran."}</strong> Points
+            <strong>{analysis.failure ? WHY_NO_AI[analysis.failure] : aiAllowed() ? "The AI reader isn't available, so only our own rules ran." : "You haven't allowed the AI reader, so only our own rules ran."}</strong> Points
             under “Not checked” may be in the message. Read it yourself too.
           </p>
         )}

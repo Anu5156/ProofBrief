@@ -1,0 +1,206 @@
+{
+  "mode": "rules-only",
+  "at": "2026-12-29T18:34:30.660Z",
+  "cases": 120,
+  "metrics": {
+    "precision": {
+      "hit": 139,
+      "of": 151
+    },
+    "recall": {
+      "hit": 139,
+      "of": 163
+    },
+    "quotationAccuracy": {
+      "hit": 155,
+      "of": 155
+    },
+    "unsupportedConfirmation": {
+      "hit": 15,
+      "of": 120
+    },
+    "ambiguityFound": {
+      "hit": 24,
+      "of": 42
+    },
+    "ambiguityCorrect": {
+      "hit": 24,
+      "of": 32
+    },
+    "wordWarnings": {
+      "hit": 1,
+      "of": 15
+    },
+    "contradictionFound": {
+      "hit": 6,
+      "of": 14
+    },
+    "contradictionCorrect": {
+      "hit": 6,
+      "of": 6
+    },
+    "scopeFound": {
+      "hit": 7,
+      "of": 8
+    },
+    "scopeFalseAlarms": {
+      "hit": 0,
+      "of": 6
+    },
+    "openPointsWithQuestion": {
+      "hit": 848,
+      "of": 848
+    },
+    "inputHandling": {
+      "hit": 6,
+      "of": 6
+    },
+    "failures": {
+      "hit": 0,
+      "of": 114
+    }
+  },
+  "averageMs": 3,
+  "tokens": {
+    "in": 0,
+    "out": 0
+  },
+  "misses": [
+    {
+      "id": "straightforward-06",
+      "what": "missed payment"
+    },
+    {
+      "id": "straightforward-11",
+      "what": "missed project; missed quantities"
+    },
+    {
+      "id": "straightforward-12",
+      "what": "missed images"
+    },
+    {
+      "id": "straightforward-14",
+      "what": "missed project; extra features"
+    },
+    {
+      "id": "straightforward-15",
+      "what": "missed platforms"
+    },
+    {
+      "id": "vague-07",
+      "what": "extra project"
+    },
+    {
+      "id": "vague-08",
+      "what": "missed features"
+    },
+    {
+      "id": "vague-12",
+      "what": "missed pages; extra features; extra quantities"
+    },
+    {
+      "id": "vague-14",
+      "what": "missed budget"
+    },
+    {
+      "id": "vague-15",
+      "what": "missed payment; extra features"
+    },
+    {
+      "id": "missing-10",
+      "what": "missed project"
+    },
+    {
+      "id": "contradictory-01",
+      "what": "confirmed budget, which is open; missed the contradiction in budget"
+    },
+    {
+      "id": "contradictory-03",
+      "what": "missed payment; missed the contradiction in payment"
+    },
+    {
+      "id": "contradictory-04",
+      "what": "extra project; confirmed pages, which is open; missed the contradiction in pages"
+    },
+    {
+      "id": "contradictory-06",
+      "what": "confirmed text, which is open; missed the contradiction in text"
+    },
+    {
+      "id": "number-contradiction-03",
+      "what": "missed quantities; missed the contradiction in quantities"
+    },
+    {
+      "id": "number-contradiction-04",
+      "what": "confirmed budget, which is open; missed the contradiction in budget"
+    },
+    {
+      "id": "number-contradiction-05",
+      "what": "missed quantities; missed the contradiction in quantities"
+    },
+    {
+      "id": "date-contradiction-03",
+      "what": "extra project"
+    },
+    {
+      "id": "date-contradiction-07",
+      "what": "confirmed deadline, which is open; missed the contradiction in deadline"
+    },
+    {
+      "id": "conversation-02",
+      "what": "missed features"
+    },
+    {
+      "id": "conversation-05",
+      "what": "missed payment; extra features"
+    },
+    {
+      "id": "reply-02",
+      "what": "missed payment; confirmed features, which is open"
+    },
+    {
+      "id": "reply-05",
+      "what": "missed pages"
+    },
+    {
+      "id": "reply-07",
+      "what": "missed payment; extra project"
+    },
+    {
+      "id": "scope-08",
+      "what": "missed a scope change"
+    },
+    {
+      "id": "multilingual-02",
+      "what": "missed project"
+    },
+    {
+      "id": "multilingual-03",
+      "what": "missed project"
+    },
+    {
+      "id": "multilingual-10",
+      "what": "missed payment"
+    },
+    {
+      "id": "unsupported-claims-02",
+      "what": "extra project"
+    },
+    {
+      "id": "unsupported-claims-03",
+      "what": "missed budget"
+    },
+    {
+      "id": "unsupported-claims-04",
+      "what": "confirmed features, which is open"
+    },
+    {
+      "id": "unsupported-claims-05",
+      "what": "missed payment; extra features"
+    },
+    {
+      "id": "unsupported-claims-06",
+      "what": "extra project; confirmed budget, which is open"
+    }
+  ]
+}

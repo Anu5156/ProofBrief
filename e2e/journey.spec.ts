@@ -110,10 +110,10 @@ test("our own idea never becomes a client fact", async ({ page }) => {
   await expect(page.getByText("Budget: you went back to ProofBrief's label, Confirmed.")).toBeVisible();
 });
 
-for (const word of ["AI-DOWN", "AI-BROKEN"]) {
+for (const [word, why] of [["AI-DOWN", "The AI service had a problem"], ["AI-BROKEN", "The AI's answer couldn't be read"]]) {
   test(`still useful when the AI fails: ${word}`, async ({ page }) => {
     await send(page, `${word} I need a website for my gym. Budget is ₹20,000.`);
-    await expect(page.getByText("The AI reader isn't available, so only our own rules ran.")).toBeVisible();
+    await expect(page.getByText(`${why}, so only our own rules ran.`)).toBeVisible();
     await expect(page.locator("#row-budget")).toContainText("Budget is ₹20,000");
     await expect(page.getByRole("heading", { name: /^Not checked/ })).toBeVisible();
   });

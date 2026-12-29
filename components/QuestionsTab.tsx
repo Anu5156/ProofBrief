@@ -1,3 +1,4 @@
+import { rate, ratings } from "@/lib/usage";
 import { useId, useState } from "react";
 import { LEVEL_IDS, LEVELS } from "@/lib/engine/impact";
 import type { Language } from "@/lib/language";
@@ -32,6 +33,19 @@ const HINTS = {
   important: "These change the price, the time or the result.",
   optional: "These can wait until the work has started.",
 } as const;
+
+/** The user's own judgement, which the insights page counts. */
+function Useful({ id, about }: { id: string; about: string }) {
+  const [rated, setRated] = useState<boolean | undefined>(() => ratings()[id]);
+  return (
+    <span className="useful">
+      Useful?
+      {[true, false].map((v) => (
+        <button key={String(v)} className="link" type="button" aria-pressed={rated === v} aria-label={`${v ? "Yes" : "No"}, for usefulness of ${about}`} onClick={() => { rate(id, v); setRated(v); }}>{v ? "Yes" : "No"}</button>
+      ))}
+    </span>
+  );
+}
 
 export function QuestionsTab(props: Props) {
   const { questions, chosen, choices, title, language, letter, onLetter, onUpdate, onChoose, onShow, onSent, reply } = props;
@@ -96,6 +110,7 @@ export function QuestionsTab(props: Props) {
           {q.followUp && <details><summary>Follow-up question</summary><p>{q.followUp} <CopyButton small label="Copy" name={`Copy the follow-up about ${p.field}`} text={q.followUp} /></p></details>}
           <p className="origins">
             <CopyButton small label="Copy" name={`Copy the question about ${p.field}`} text={q.text} />
+            <Useful id={`${title}|${q.id}`} about={p.field} />
             <button className="link" type="button" aria-label={`Show the requirement: ${p.field}`} onClick={() => onShow(p.id)}>Show the requirement</button>
             <button className="link" type="button" aria-label={`Remove the question about ${p.field}`} onClick={() => onChoose(q.id, "removed")}>Remove</button>
           </p>

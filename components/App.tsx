@@ -5,10 +5,12 @@ import { flushSync } from "react-dom";
 import { analyze, prepare } from "@/lib/api";
 import { drop, KEY, merged, put, readStore, type Store } from "@/lib/template";
 import { BUILT_IN } from "@/lib/template-data";
-import { newProject, type Message, type Project } from "@/lib/project";
+import { newMessage, newProject, type Message, type Project } from "@/lib/project";
 import type { Analysis } from "@/lib/schema";
 import { PasteScreen } from "./PasteScreen";
 import { ReviewScreen, type Kept } from "./ReviewScreen";
+import { startTask } from "@/lib/usage";
+import { DEMO_MESSAGES, DEMO_TITLE } from "@/lib/demo";
 import { Dashboard } from "./Dashboard";
 import * as box from "@/lib/workspace";
 import { expired, keepDays } from "@/lib/consent";
@@ -93,12 +95,17 @@ export function App() {
   };
   const types: TypeList = { all: merged(BUILT_IN, mine), mine: mine.map((t) => t.id), builtIn: BUILT_IN.map((t) => t.id) };
 
-  async function start(first: Message, details: Partial<Project>) {
-    const project = prepare({ ...newProject(), ...details, messages: [first] }, types.all);
-    const analysis = await analyze(project);
+  async function start(messages: Message[], details: Partial<Project>, ai?: boolean) {
+    const project = prepare({ ...newProject(), ...details, messages }, types.all);
+    const at = Date.now();
+    const analysis = await analyze(project, undefined, ai);
+    startTask(project.id, at, Date.now() - at);
     fresh.current = { project, analysis };
     go(`p/${project.id}`);
   }
+
+  /** Sample data, read by our rules only, so nothing is sent to the AI. */
+  const demo = () => start(DEMO_MESSAGES.map((text, i) => ({ ...newMessage(text, "chat"), receivedAt: `2026-12-0${i + 1}T10:00` })), { title: DEMO_TITLE }, false);
 
   function save(state: object & { project: Project }, summary: box.Summary): string {
     const { id } = state.project;
@@ -128,7 +135,7 @@ export function App() {
 
   return (
     <>
-      {page?.name === "new" && <PasteScreen saved={projects.length} onProjects={() => go("projects")} types={types} onTypes={setEditing} onStart={start} />}
+      {page?.name === "new" && <PasteScreen saved={projects.length} onProjects={() => go("projects")} types={types} onTypes={setEditing} onStart={start} onDemo={demo} />}
       {page?.name === "list" && (
         <Dashboard
           projects={projects}

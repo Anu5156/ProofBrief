@@ -124,6 +124,8 @@ export const analysisSchema = z.object({
    * "rules-only" means the AI service wasn't available, so only our own rules ran.
    */
   mode: z.enum(["full", "partial", "rules-only"]),
+  /** Why the AI didn't answer, when it was asked. */
+  failure: z.enum(["quota", "timeout", "key", "server", "unreadable"]).optional(),
   /** AI suggestions we threw out because the client never wrote the quote. */
   rejected: z.array(z.object({ field: z.string(), value: z.string(), quote: z.string() })),
   points: z.array(pointSchema),

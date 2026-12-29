@@ -3,6 +3,8 @@ import { checkShare, type Share } from "@/lib/share";
 import { when } from "@/lib/project";
 import { arrange, percent, SORTS, STATUSES, type Filter, type Saved, type Sort, type Status } from "@/lib/workspace";
 import { Dialog } from "./Dialog";
+import { Feedback } from "./Feedback";
+import { toast } from "./Toasts";
 import { Privacy } from "./Privacy";
 import { Logo } from "./Logo";
 
@@ -56,6 +58,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEver
         <Logo />
         <span className="bar-actions">
           <button className="btn ghost" type="button" onClick={onTeam}>Team</button>
+          <a className="btn ghost" href="/insights">Insights</a>
           <button className="btn ghost" type="button" onClick={() => setPrivacy(true)}>Privacy</button>
           <button className="btn" type="button" onClick={onNew}>New project</button>
         </span>
@@ -130,7 +133,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEver
                     </details>
                     <div className="actions">
                       <button className="btn" type="button" aria-label={`Open ${s.title}`} onClick={() => onOpen(p.id)}>Open</button>
-                      <button className="btn quiet" type="button" aria-label={`${p.archived ? "Restore" : "Archive"} ${s.title}`} onClick={() => onArchive(p.id, !p.archived)}>{p.archived ? "Restore" : "Archive"}</button>
+                      <button className="btn quiet" type="button" aria-label={`${p.archived ? "Restore" : "Archive"} ${s.title}`} onClick={() => { onArchive(p.id, !p.archived); toast(p.archived ? "Project restored." : "Project archived."); }}>{p.archived ? "Restore" : "Archive"}</button>
                       <button className="link" type="button" aria-label={`Delete ${s.title}`} onClick={() => setDeleting(p)}>Delete</button>
                     </div>
                   </li>
@@ -154,6 +157,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEver
           </>
         )}
       </main>
+      <footer className="foot"><Feedback /></footer>
 
       {privacy && <Privacy projects={projects} onExpire={(ids) => ids.forEach(onDelete)} onEverything={() => { setPrivacy(false); onEverything(); }} onClose={() => setPrivacy(false)} />}
 
@@ -162,7 +166,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEver
           <p><strong>{deleting.summary.title}</strong> and its messages, brief and history will be deleted from this browser. You can&apos;t undo this.</p>
           {!deleting.archived && <p className="soft">To keep it out of the way instead, archive it.</p>}
           <div className="actions">
-            <button className="btn" type="button" onClick={() => { onDelete(deleting.id); setDeleting(null); }}>Delete for good</button>
+            <button className="btn" type="button" onClick={() => { onDelete(deleting.id); setDeleting(null); toast("Project deleted."); }}>Delete for good</button>
             <button className="btn quiet" type="button" onClick={() => setDeleting(null)}>Keep it</button>
           </div>
         </Dialog>

@@ -162,6 +162,36 @@ The finished brief can be translated. Headings come from our own list. Tool name
 
 The app keeps no copy of either on its server. Google's own terms decide what Google keeps; on the free plan it may use the text to improve its products.
 
+## Quality, testing and insights
+
+**Checks on every AI answer.** The answer must match a fixed JSON shape. A quote that isn't in the message is rejected, repeats are counted once, and a date that doesn't exist (31 February) is never confirmed. If Gemini is out of quota, too slow, refused or unreadable, the app says which and uses its own rules.
+
+**Insights** (`/insights`) shows the benchmark, your correction rate, question ratings, analysis time and readiness changes. Server usage, tokens, cost, failure rates and feedback open with `INSIGHTS_KEY`. Cost is shown only after you set the token prices in `.env.local`.
+
+### Benchmark
+
+120 made-up requests in [`benchmark/dataset.ts`](benchmark/dataset.ts), labelled by us. Rules only, without Gemini:
+
+| Measure | First run | After fixes |
+|---|---|---|
+| Requirement precision | 92.1% | 92.1% |
+| Requirement recall | 85.3% | 85.3% |
+| Quotes matching the message | 100% (155 of 155) | 100% (155 of 155) |
+| Confirmed when it shouldn't be (lower is better) | 12.5% | 10.3% |
+| Contradictions found | 42.9% (6 of 14) | 42.9% (6 of 14) |
+| Scope changes found | 7 of 8 | 7 of 8 |
+
+The fixes were made after seeing these cases, so the second column is on the hopeful side. None of this measures accuracy on real client messages. The weakest part is contradictions: more than half are missed.
+
+```bash
+npm run benchmark                 # rules only
+npm run benchmark:ai              # with Gemini, needs your key. Not run yet.
+```
+
+### User testing
+
+Not done yet. To do it: ask a freelancer to open the demo project, find an unclear point, and copy the questions, without help. Note where they stop, then ask them to press **Give feedback**.
+
 ## Run it
 
 You need [Node.js](https://nodejs.org) 22 or newer.
@@ -181,9 +211,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 697 tests of the rules, teams, privacy and languages
+npm test                          # 724 tests of the rules, routes, teams, privacy and benchmark
 npx playwright install chromium   # the first time only
-npm run e2e                       # 122 browser tests, laptop and phone
+npm run e2e                       # 138 browser tests, including keyboard, tablet and accessibility
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -191,7 +221,8 @@ The browser tests use a stand-in for Gemini that makes mistakes on purpose, such
 ## Project structure
 
 ```text
-app/          Page, styles and one API route: POST /api/analyze
+app/          Pages, styles and API routes
+benchmark/    The 120 labelled cases and the scoring
 components/   The screens
 lib/engine/   Reading and checking: evidence, rules, Gemini, vague words, contradictions
 lib/          One file for each part: brief, questions, reply, scope, delivery, graph, dependencies, risks, readiness, simulator, project types

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { when } from "@/lib/project";
+import { Confirm } from "./Confirm";
 import { can, KINDS, STATUSES, workKey, type Board, type Item, type Kind, type Status } from "@/lib/team";
 import type { View } from "@/lib/team-client";
 
@@ -61,7 +62,7 @@ export function TeamBoard({ view, busy, send }: { view: View; busy: boolean; sen
       )}
       <Talk board={board} item="" view={view} busy={busy} send={send} />
       {can(role, "publish") && (
-        <p><button className="link" type="button" onClick={() => window.confirm(`Take “${board.title}” off the board? Its assignments and notes are deleted.`) && void send({ op: "unpublish", project: board.id })}>Take this project off the board…</button></p>
+        <p><Confirm label="Take this project off the board…" title={`Take “${board.title}” off the board?`} yes="Take it off" onYes={() => void send({ op: "unpublish", project: board.id })}>Its assignments and notes are deleted.</Confirm></p>
       )}
     </section>
   );

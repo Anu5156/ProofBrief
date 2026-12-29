@@ -7,7 +7,7 @@ export const whole = (words: string, flags = "giu") => new RegExp(`(?<![\\p{L}\\
 export const LIMIT = whole("only|except|unless|at least|at most|up to|no more than|not more than|minimum|maximum|min|max|sirf|kewal|सिर्फ|सिर्फ़|केवल|कम से कम|ज़्यादा से ज़्यादा|ಮಾತ್ರ|ಕನಿಷ್ಠ|ಗರಿಷ್ಠ", "iu");
 
 export const HEDGE = new RegExp(
-  whole("maybe|perhaps|might|possibly|probably|not sure|if possible|ideally|roughly|approximately|approx|around|or so|something like|later|eventually|in (?:the )?future|thinking (?:of|about)|we'?ll see|tbd|to be decided|shayad|lagbhag|kareeb|karib|takriban|baad mein|sumaru|bahusha|amele|शायद|लगभग|करीब|क़रीब|तकरीबन|बाद में|ಬಹುಶಃ|ಸುಮಾರು|ಆಮೇಲೆ|ನಂತರ").source +
+  whole("maybe|perhaps|might|possibly|probably|not sure|if possible|ideally|roughly|approximately|approx|around|or so|something like|later|eventually|in (?:the )?future|thinking (?:of|about)|we'?ll see|do you think|should we|do we need|not (?:yet )?decided|haven'?t decided|last year|tbd|to be decided|shayad|lagbhag|kareeb|karib|takriban|baad mein|sumaru|bahusha|amele|शायद|लगभग|करीब|क़रीब|तकरीबन|बाद में|ಬಹುಶಃ|ಸುಮಾರು|ಆಮೇಲೆ|ನಂತರ").source +
     "|\\babout\\s+(?=₹|\\$|€|£|rs\\b|inr\\b|\\d)", "iu");
 
 /** The client is changing something they said before. "Sorry for the late reply" is not a change. */

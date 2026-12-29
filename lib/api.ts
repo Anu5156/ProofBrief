@@ -24,8 +24,8 @@ type Asked = NonNullable<AnalyzeRequest["asked"]>;
 const TIMEOUT_MS = 45_000;
 
 /** Sends the project's messages to the server. Throws an Error with a message for the user. */
-export async function analyze(project: Project, asked: Asked = []): Promise<Analysis> {
-  const request = { ...toRequest(project, asked), ai: aiAllowed() };
+export async function analyze(project: Project, asked: Asked = [], ai = aiAllowed()): Promise<Analysis> {
+  const request = { ...toRequest(project, asked), ai };
   let response: Response;
   try {
     response = await fetch("/api/analyze", {

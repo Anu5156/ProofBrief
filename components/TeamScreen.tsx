@@ -4,7 +4,9 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { changeTeam, eraseTeam, forget, inviteLink, known, leaveTeam, loadTeam, openTeam, remember, type Known, type View } from "@/lib/team-client";
 import { when } from "@/lib/project";
 import { can, ROLES, type Role } from "@/lib/team";
+import { Confirm } from "./Confirm";
 import { CopyButton } from "./CopyButton";
+import { toast } from "./Toasts";
 import { Logo } from "./Logo";
 import { TeamBoard } from "./TeamBoard";
 
@@ -149,11 +151,9 @@ export function TeamScreen() {
               <button className="link" type="button" onClick={() => void open(view.team.id)}>Refresh</button>
               <button className="link" type="button" onClick={() => void leaveTeam(view.team.id).then(() => closed(view.team.id), (e) => setProblem(why(e)))}>Sign out of this workspace</button>
               {can(view.team.members.find((m) => m.id === view.me)!.role, "delete") && (
-                <button className="link" type="button" onClick={() => {
-                  if (window.confirm(`Delete “${view.team.name}” for everyone? Its board, notes and history go. You can't undo it.`)) {
-                    void eraseTeam(view.team.id).then(() => closed(view.team.id), (e) => setProblem(why(e)));
-                  }
-                }}>Delete this workspace…</button>
+                <Confirm label="Delete this workspace…" title={`Delete “${view.team.name}” for everyone?`} yes="Delete the workspace" onYes={() => void eraseTeam(view.team.id).then(() => { closed(view.team.id); toast("Workspace deleted."); }, (e) => setProblem(why(e)))}>
+                  Its board, notes and history go. You can&apos;t undo it.
+                </Confirm>
               )}
             </p>
           </>
@@ -209,7 +209,7 @@ function Members({ view, busy, send }: { view: View; busy: boolean; send: Send }
                   {(["manager", "member", "viewer"] as const).map((r) => <option key={r} value={r}>{ROLES[r]}</option>)}
                 </select>
                 <button className="link" type="button" onClick={() => void invite(m.id, m.name, m.role)}>Sign-in link</button>
-                <button className="link" type="button" onClick={() => window.confirm(`Remove ${m.name}? Their work becomes unassigned.`) && void send({ op: "remove", member: m.id })}>Remove</button>
+                <Confirm label="Remove" title={`Remove ${m.name}?`} yes="Remove them" onYes={() => void send({ op: "remove", member: m.id }).then((ok) => ok && toast(`${m.name} was removed.`))}>Their work becomes unassigned, and they lose access.</Confirm>
               </span>
             )}
           </li>

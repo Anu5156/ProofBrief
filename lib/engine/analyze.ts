@@ -2,6 +2,7 @@ import { resolveLanguage } from "../language";
 import { resolveCategory } from "../project";
 import type { Analysis, AnalyzeRequest } from "../schema";
 import { checkEvidence } from "./evidence";
+import { dedupe, guard } from "./quality";
 import type { Parsed } from "./parse";
 import { ruleCandidates } from "./rules";
 import type { Context } from "./types";
@@ -16,6 +17,8 @@ export const contextOf = (r: AnalyzeRequest): Context => ({
 export function buildAnalysis(r: AnalyzeRequest, ai: Parsed | null): Analysis {
   const ctx = contextOf(r);
   const rules = ruleCandidates(r.messages.map((m) => m.text), ctx);
-  const { points, rejected } = checkEvidence(r.messages, ai?.candidates ?? [], rules, ctx);
+  const checked = checkEvidence(r.messages, dedupe(ai?.candidates ?? []).kept, rules, ctx);
+  const { rejected } = checked;
+  const { points } = guard(checked.points);
   return { mode: !ai ? "rules-only" : ai.complete ? "full" : "partial", rejected, points };
 }

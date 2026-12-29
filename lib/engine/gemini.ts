@@ -66,21 +66,27 @@ const askedText = ({ asked }: AnalyzeRequest) =>
     : "";
 
 class HttpError extends Error {
-  constructor(readonly status: number) {
+  constructor(readonly status: number, readonly waitMs = 0) {
     super(`Gemini returned ${status}`);
   }
 }
 
+export type Failure = "quota" | "timeout" | "key" | "server" | "unreadable";
+/** Counts only. Nothing the client wrote is kept here. */
+export type Usage = { model: string; attempts: number; ms: number; tokensIn: number; tokensOut: number; failure?: Failure };
+export const newUsage = (): Usage => ({ model: process.env.GEMINI_MODEL || "gemini-3.8-flash", attempts: 0, ms: 0, tokensIn: 0, tokensOut: 0 });
+
 type Reply = {
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
   candidates?: { finishReason?: string; content?: { parts?: { text?: string; thought?: boolean }[] } }[];
 };
 
-async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boolean, timeout: number): Promise<Parsed> {
+async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boolean, timeout: number, usage: Usage): Promise<Parsed> {
   // Phone numbers, addresses and keys stay here. The answer gets them back before the quotes are checked.
   const private_ = redactor();
   const sent = private_.hide(askedText(request)) + request.messages.map((m, i) => `<message number="${i + 1}">\n${private_.hide(m.text)}\n</message>`).join("\n");
   const base = process.env.GEMINI_BASE_URL ?? "https://generativelanguage.googleapis.com";
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+  const model = usage.model;
   const response = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY! },
@@ -94,8 +100,11 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
     signal: AbortSignal.timeout(timeout),
     cache: "no-store",
   });
-  if (!response.ok) throw new HttpError(response.status);
-  const first = ((await response.json()) as Reply).candidates?.[0];
+  if (!response.ok) throw new HttpError(response.status, (Number(response.headers.get("retry-after")) || 1) * 1000);
+  const body = (await response.json()) as Reply;
+  usage.tokensIn += body.usageMetadata?.promptTokenCount ?? 0;
+  usage.tokensOut += (body.usageMetadata?.candidatesTokenCount ?? 0) + (body.usageMetadata?.thoughtsTokenCount ?? 0);
+  const first = body.candidates?.[0];
   const answer = (first?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
   const parsed = parseAnswer(answer, first?.finishReason !== undefined && first.finishReason !== "STOP");
   if (!parsed) throw new Error("Unreadable answer");
@@ -106,26 +115,41 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
  * Asks the AI, with one retry if it fails or if its answer is incomplete.
  * Returns the best answer we got, or null if the AI is not set up or not working.
  */
-export async function aiCandidates(request: AnalyzeRequest, ctx: Context): Promise<Parsed | null> {
+export async function aiCandidates(request: AnalyzeRequest, ctx: Context, usage: Usage = newUsage()): Promise<Parsed | null> {
   if (!process.env.GEMINI_API_KEY) return null;
-  const stopAt = Date.now() + BUDGET_MS;
+  const started = Date.now();
+  const stopAt = started + BUDGET_MS;
+  const done = (result: Parsed | null) => {
+    usage.ms = Date.now() - started;
+    if (result) delete usage.failure;
+    return result;
+  };
   let olderFields = false;
   let best: Parsed | null = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const left = stopAt - Date.now();
     if (left < 1_000) break;
     try {
-      const got = await askOnce(request, ctx, olderFields, attempt === 1 ? FIRST_TRY_MS : left);
-      if (got.complete) return got;
+      usage.attempts = attempt;
+      const got = await askOnce(request, ctx, olderFields, attempt === 1 ? FIRST_TRY_MS : left, usage);
+      if (got.complete) return done(got);
       console.error(`Gemini attempt ${attempt}: incomplete answer, ${got.candidates.length} good points`);
       if (!best || got.candidates.length > best.candidates.length) best = got;
     } catch (e) {
       const status = e instanceof HttpError ? e.status : 0;
       // Log the kind of failure only. Never log the client's message.
       console.error(`Gemini attempt ${attempt} failed: ${status || (e instanceof Error ? e.name : "unknown")}`);
+      usage.failure = status === 429 ? "quota" : status === 401 || status === 403 || status === 404 ? "key" : status ? "server"
+        : e instanceof Error && e.name === "TimeoutError" ? "timeout" : e instanceof Error && e.message === "Unreadable answer" ? "unreadable" : "server";
+      // A per-minute limit may clear in a moment. A longer wait isn't worth holding the user for.
+      if (status === 429) {
+        const wait = (e as HttpError).waitMs;
+        if (wait > 3_000 || attempt === 2) break;
+        await new Promise((r) => setTimeout(r, wait));
+      }
       if (status === 401 || status === 403 || status === 404) break;
       if (status === 400) olderFields = true; // Some models only accept the earlier field names.
     }
   }
-  return best;
+  return done(best);
 }

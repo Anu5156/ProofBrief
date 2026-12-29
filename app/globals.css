@@ -863,3 +863,30 @@ summary { padding: 16px 0; font-weight: 650; }
 .page section + section { margin-top: 26px; }
 .page section h3 { margin: 0 0 8px; }
 a.btn { text-decoration: none; }
+
+/* Guidance, demo, toasts and insights */
+.skip { position: absolute; left: 12px; top: -100px; z-index: 30; padding: 10px 14px; border-radius: 6px; background: var(--paper); color: var(--ink); }
+.skip:focus { top: 12px; }
+.toasts { position: fixed; left: 50%; bottom: 18px; translate: -50% 0; z-index: 25; display: grid; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
+.toasts p { padding: 11px 16px; border-radius: 8px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+.guide { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; max-width: 1040px; margin: 0 auto 14px; padding: 12px 16px; border: 1px solid var(--hair); border-radius: 8px; width: calc(100% - 32px); }
+.about { max-width: 1040px; margin: 40px auto 0; padding: 0 20px; }
+.about ol { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 12px 0 28px; }
+.about li { border-top: 1px solid var(--hair); padding-top: 12px; }
+.about p { color: var(--on-night-soft); }
+.foot { display: flex; justify-content: center; padding: 28px 16px 40px; }
+.more-message { display: grid; justify-items: start; gap: 4px; }
+.more-message label { width: 100%; }
+.working { width: 100%; height: 6px; }
+.useful { display: inline-flex; gap: 8px; align-items: center; }
+.useful [aria-pressed="true"] { font-weight: 700; text-decoration-thickness: 3px; }
+.rating { display: flex; flex-wrap: wrap; gap: 16px; border: 0; padding: 0; margin: 0 0 4px; }
+.team .report table { min-width: 0; width: 100%; }
+
+/* A notice inside a sheet sits on paper, so it takes paper's ink. */
+.sheet .notice { color: var(--ink); border-color: #b7791f; }
+.guide .link, .foot .link { color: var(--on-night); }
+a.btn { display: inline-flex; align-items: center; justify-content: center; }
+.sheet .facts { display: grid; gap: 10px; margin: 14px 0 20px; }
+.sheet .facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
+.sheet .facts dt { font-weight: 600; }

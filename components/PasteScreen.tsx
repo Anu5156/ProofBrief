@@ -4,14 +4,16 @@ import { aiAllowed, setAi } from "@/lib/consent";
 import { checkInput, type InputProblem } from "@/lib/input";
 import { detectLanguage } from "@/lib/language";
 import { detectTemplate } from "@/lib/template-data";
-import { localNow, MAX_CHARS, newMessage, type Message, type Project, type Source } from "@/lib/project";
+import { localNow, MAX_CHARS, MAX_TOTAL, newMessage, type Message, type Project, type Source } from "@/lib/project";
 import { DetailsFields, SourceFields, type Details, type TypeList } from "./Fields";
+import { About, FirstTime } from "./About";
+import { Feedback } from "./Feedback";
 import { Gem } from "./Gem";
 import { Logo } from "./Logo";
 
 const isExample = (text: string) => EXAMPLES.some((e) => e.text === text);
 
-export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { saved: number; onProjects: () => void; types: TypeList; onTypes: (id: string) => void; onStart: (first: Message, details: Partial<Project>) => Promise<void> }) {
+export function PasteScreen({ saved, onProjects, types, onTypes, onStart, onDemo }: { saved: number; onProjects: () => void; types: TypeList; onTypes: (id: string) => void; onStart: (messages: Message[], details: Partial<Project>) => Promise<void>; onDemo: () => Promise<void> }) {
   const [text, setText] = useState("");
   const [previous, setPrevious] = useState("");
   const [details, setDetails] = useState<Details>({ title: "", template: "auto", language: "auto" });
@@ -19,6 +21,8 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
   const [receivedAt, setReceivedAt] = useState("");
   const [loading, setLoading] = useState(false);
   const [problem, setProblem] = useState<InputProblem | null>(null);
+  /** Later messages of the same conversation, if the user adds them. */
+  const [more, setMore] = useState<string[]>([]);
   const [ai, setAiChoice] = useState(false);
   useEffect(() => setAiChoice(aiAllowed()), []);
 
@@ -43,10 +47,15 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
       setProblem(found);
       return;
     }
+    const rest = more.filter((t) => t.trim());
+    if ([text, ...rest].join("").length > MAX_TOTAL) {
+      setProblem({ message: "Together the messages are too long. Use 30,000 characters at most.", canContinue: false });
+      return;
+    }
     setProblem(null);
     setLoading(true);
     try {
-      await onStart(newMessage(text, source, receivedAt), details);
+      await onStart([newMessage(text, source, receivedAt), ...rest.map((t) => newMessage(t, source, receivedAt))], details);
     } catch (e) {
       setProblem({ message: e instanceof Error ? e.message : "Something went wrong. Try again.", canContinue: false });
       setLoading(false);
@@ -59,6 +68,7 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
         <Logo />
         {saved > 0 && <button className="btn ghost" type="button" onClick={onProjects}>Your projects ({saved})</button>}
       </header>
+      <FirstTime />
       <main className="paste">
         <div className="pitch">
           <h1>Know what your client really said</h1>
@@ -138,11 +148,25 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
               <button className="link" type="button" onClick={() => check(true)}>Check it anyway</button>
             )}
           </div>
+          {more.map((value, i) => (
+            <div key={i} className="more-message">
+              <label className="field-block">Message {i + 2} from the client
+                <textarea rows={3} maxLength={MAX_CHARS} value={value} disabled={loading} onChange={(e) => setMore((list) => list.map((t, n) => (n === i ? e.target.value : t)))} />
+              </label>
+              <button className="link" type="button" disabled={loading} aria-label={`Remove message ${i + 2}`} onClick={() => setMore((list) => list.filter((_, n) => n !== i))}>Remove</button>
+            </div>
+          ))}
+          {text.trim() && more.length < 5 && !loading && (
+            <p><button className="link" type="button" onClick={() => setMore((list) => [...list, ""])}>Add another message</button></p>
+          )}
+          {loading && <progress className="working" aria-label="Analysis in progress" />}
           <div className="actions">
             <button className="btn" type="submit" disabled={loading}>
               {loading ? "Checking…" : "Check this request"}
             </button>
           </div>
+
+          <p><button className="link" type="button" disabled={loading} onClick={() => { setLoading(true); onDemo().catch(() => { setLoading(false); setProblem({ message: "We couldn't open the demo. Try again.", canContinue: false }); }); }}>Open a demo project with sample data</button></p>
 
           <fieldset className="examples" disabled={loading}>
             <legend>Or try an example</legend>
@@ -184,6 +208,8 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { sa
           </p>
         </form>
       </main>
+      <About />
+      <footer className="foot"><Feedback /></footer>
     </>
   );
 }
