@@ -103,8 +103,12 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 | **Delivery** | Acceptance criteria, tests, tasks and handover checklists |
 | **Risks** | What to check, how serious it is, the proof, and what to do. Accept or dismiss each one, with a report |
 | **Readiness** | A score for how clear the project is, with its formula and what to do next. It is not legal advice |
+| **Write** | Ten kinds of client message, for WhatsApp or email, in a friendly, formal or concise tone. You edit, copy and send them yourself |
 | **Graph** | ProofGraph: the full trace of every requirement, what depends on what, and what to settle first |
 | **History** | What each message changed, and a comparison of any two moments |
+
+**Your projects:** a dashboard with each project's status, readiness, progress, open questions, approvals, scope changes,
+contradictions and risks. You can search, filter, sort, archive and delete. Projects are saved in your browser only.
 
 **Project types:** website, mobile app, web application, software, UI/UX, graphic design, logo, branding, digital marketing,
 content, AI, data analytics, consulting, e-commerce, video, or your own. Each one brings its own questions, usual deliverables,
@@ -131,9 +135,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 596 tests of the rules
+npm test                          # 608 tests of the rules
 npx playwright install chromium   # the first time only
-npm run e2e                       # 100 browser tests, laptop and phone
+npm run e2e                       # 104 browser tests, laptop and phone
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -156,7 +160,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 | Frontend | Next.js 16, React 19, TypeScript, plain CSS |
 | Backend | One Next.js route, with every answer checked by Zod |
 | AI | Google Gemini, with our own rules as a fallback |
-| Database | None. Projects are never stored. Your own project types stay in your browser |
+| Database | None. Projects and your own project types are saved in your browser (`localStorage`) |
 | Tests | Vitest and Playwright |
 
 ## Known limits
@@ -164,7 +168,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - It proves that the client **wrote** something, not that we understood it. The user has the final say.
 - Our own rules know common phrases only. Without Gemini, unusual wording is missed.
 - Hindi and Kannada lines were drafted with AI, and a fluent speaker still has to check them.
-- Nothing is saved. Closing the page loses the project, so download the brief first.
+- Projects live in one browser. They don't move to another device, clearing browser data removes them, and they aren't encrypted. Download the brief to keep a copy.
 - The client has no login. The user records what the client approved, and when.
 - On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
 

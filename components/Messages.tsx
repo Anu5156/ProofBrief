@@ -164,7 +164,7 @@ function RemoveMessage(props: {
   return (
     <Dialog title={only ? "Remove the only message?" : `Remove message ${number}?`} onClose={props.onCancel}>
       {only ? (
-        <p>The project has no other proof, so it will be closed and your edits will be lost.</p>
+        <p>The project has no other proof, so it will be deleted from this browser. You can&apos;t undo this.</p>
       ) : lost.length ? (
         <>
           <p>This message is the proof for {lost.length === 1 ? "this point" : `these ${lost.length} points`}:</p>
@@ -183,7 +183,7 @@ function RemoveMessage(props: {
             setError(reasonFrom(e));
           }
         }}>
-          {busy ? "Checking…" : only ? "Remove and close project" : "Remove message"}
+          {busy ? "Checking…" : only ? "Remove and delete project" : "Remove message"}
         </button>
         <button className="btn quiet" type="button" disabled={busy} onClick={props.onCancel}>Keep it</button>
       </div>

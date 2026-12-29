@@ -10,7 +10,7 @@ import { Logo } from "./Logo";
 
 const isExample = (text: string) => EXAMPLES.some((e) => e.text === text);
 
-export function PasteScreen({ types, onTypes, onStart }: { types: TypeList; onTypes: (id: string) => void; onStart: (first: Message, details: Partial<Project>) => Promise<void> }) {
+export function PasteScreen({ saved, onProjects, types, onTypes, onStart }: { saved: number; onProjects: () => void; types: TypeList; onTypes: (id: string) => void; onStart: (first: Message, details: Partial<Project>) => Promise<void> }) {
   const [text, setText] = useState("");
   const [previous, setPrevious] = useState("");
   const [details, setDetails] = useState<Details>({ title: "", template: "auto", language: "auto" });
@@ -54,6 +54,7 @@ export function PasteScreen({ types, onTypes, onStart }: { types: TypeList; onTy
     <>
       <header className="bar">
         <Logo />
+        {saved > 0 && <button className="btn ghost" type="button" onClick={onProjects}>Your projects ({saved})</button>}
       </header>
       <main className="paste">
         <div className="pitch">
@@ -173,7 +174,7 @@ export function PasteScreen({ types, onTypes, onStart }: { types: TypeList; onTy
           <p className="privacy">
             <strong>Before you check:</strong> the text goes to Google&apos;s Gemini AI, and Google
             may use it to improve its products. Remove names, phone numbers and other private
-            details. We don&apos;t store requests.
+            details. Projects are saved in this browser only, not on our server.
           </p>
         </form>
       </main>

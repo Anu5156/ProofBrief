@@ -9,12 +9,12 @@ import { addEdge, analyseDependencies, findEdges, NO_EDITS, putBackEdge, removeE
 import { buildGraph, giveIds, type Ids } from "@/lib/graph";
 import { measure, NO_MOVES, record, type Moves } from "@/lib/readiness";
 import { applyOps, newRequest, rowText, simulate, type Base, type Op, type Request } from "@/lib/simulate";
-import { choose, findRisks, listRisks, NO_RISKS, reopen, track, type Fix, type RiskLog } from "@/lib/risks";
+import { choose, findRisks, SEVERITIES, listRisks, NO_RISKS, reopen, track, type Fix, type RiskLog } from "@/lib/risks";
 import { findChanges, NO_SCOPE, nextVersion, sentence, snapshot, standing, type Scope } from "@/lib/scope";
 import { briefJson, download } from "@/lib/export";
 import { detectLanguage, LANGUAGES } from "@/lib/language";
 import { compare, describeChange, firstLabels, type Entry } from "@/lib/history";
-import { deliverablesOf, editValue, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
+import { deliverablesOf, editValue, inConflict, levelOf, keyOf, relabel, resolveWord, stepId, withoutSteps, mergeDeliverables, mergeEdits, openQuestions, toEditable, type Deliverable, type EditablePoint } from "@/lib/points";
 import { buildQuestions, listText, MOST, pick, type Choice } from "@/lib/questions";
 import { CATEGORIES, inOrder, localNow, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
 import type { Analysis, Quote } from "@/lib/schema";
@@ -32,22 +32,40 @@ import { Logo } from "./Logo";
 import { NAMES } from "./names";
 import { HistoryTab } from "./HistoryTab";
 import { NEW_LETTER, QuestionsTab, type Letter } from "./QuestionsTab";
+import { ComposeTab, NEW_WRITER, type Writer } from "./ComposeTab";
+import type { Facts } from "@/lib/compose";
+import { statusOf, type Summary } from "@/lib/workspace";
 import { ReviewTab } from "./ReviewTab";
 
-const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"] as const;
+const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Write", "Graph", "History"] as const;
 type Tab = (typeof TABS)[number];
 
-type Props = { project: Project; analysis: Analysis; types: TypeList; onTypes: (id: string) => void; onClose: () => void };
+/** A saved project, as it was on this screen. */
+export type Kept = Partial<{
+  points: EditablePoint[]; deliverables: Deliverable[]; history: Entry[]; overview: string | null; order: SectionId[]; myWork: Work;
+  choices: Record<string, Choice>; rounds: Round[]; given: Ids; myEdits: Edits; riskLog: RiskLog; ops: Op[]; effect: string;
+  requests: Request[]; moves: Moves; scope: Scope; wrong: string[]; letter: Letter; writer: Writer;
+}>;
+
+type Props = {
+  project: Project; analysis: Analysis; kept?: Kept; types: TypeList; onTypes: (id: string) => void;
+  /** Returns why it couldn't be saved, or an empty string. */
+  onSave: (state: Kept & { project: Project; analysis: Analysis }, summary: Summary) => string;
+  /** Back to the list. */
+  onClose: () => void;
+  onDelete: () => void;
+};
 
 export function ReviewScreen(props: Props) {
-  const { onClose } = props;
+  const { onClose, kept = {} } = props;
   const [project, setProject] = useState(props.project);
   const [analysis, setAnalysis] = useState(props.analysis);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [points, setPoints] = useState<EditablePoint[]>(() => analysis.points.map(toEditable));
-  const [deliverables, setDeliverables] = useState<Deliverable[]>(() => deliverablesOf(analysis.points));
+  const [points, setPoints] = useState<EditablePoint[]>(() => kept.points ?? analysis.points.map(toEditable));
+  const [deliverables, setDeliverables] = useState<Deliverable[]>(() => kept.deliverables ?? deliverablesOf(analysis.points));
   const [history, setHistory] = useState<Entry[]>(() => {
+    if (kept.history) return kept.history;
     const at = localNow();
     const n = analysis.points.filter((p) => p.status === "confirmed").length;
     return [
@@ -56,38 +74,40 @@ export function ReviewScreen(props: Props) {
     ];
   });
   /** null while the generated overview is used. */
-  const [overview, setOverview] = useState<string | null>(null);
-  const [order, setOrder] = useState<SectionId[]>(SECTION_IDS);
+  const [overview, setOverview] = useState<string | null>(kept.overview ?? null);
+  const [order, setOrder] = useState<SectionId[]>(kept.order ?? SECTION_IDS);
   /** Criteria, tests and checklists: only what the user did. The rest is written from the points. */
-  const [myWork, setWork] = useState<Work>(NO_WORK);
+  const [myWork, setWork] = useState<Work>(kept.myWork ?? NO_WORK);
   /** Questions the user ticked, unticked or removed. */
-  const [choices, setChoices] = useState<Record<string, Choice>>({});
-  const [rounds, setRounds] = useState<Round[]>([]);
+  const [choices, setChoices] = useState<Record<string, Choice>>(kept.choices ?? {});
+  const [rounds, setRounds] = useState<Round[]>(kept.rounds ?? []);
   /** Matches between a reply and a question that the user rejected. */
   /** Requirement numbers. They only ever grow, so REQ-004 always means the same thing. */
-  const [given, setGiven] = useState<Ids>(() => giveIds({}, points));
+  const [given, setGiven] = useState<Ids>(() => kept.given ?? giveIds({}, points));
   /** Dependencies the user added or removed, and what is ready. */
-  const [myEdits, setEdits] = useState<Edits>(NO_EDITS);
+  const [myEdits, setEdits] = useState<Edits>(kept.myEdits ?? NO_EDITS);
   // What the project type adds. It is laid under the user's own changes, and never mixed with them.
   const edits: Edits = { ...myEdits, template: project.used?.links };
   const work: Work = { ...myWork, template: project.used?.criteria };
   const patterns = project.used?.patterns;
   /** What the user decided about risks, and when each one came and went. */
-  const [riskLog, setRiskLog] = useState<RiskLog>(NO_RISKS);
+  const [riskLog, setRiskLog] = useState<RiskLog>(kept.riskLog ?? NO_RISKS);
   /** A "what if" that touches nothing else, and the requests that came out of one. */
-  const [ops, setOps] = useState<Op[]>([]);
-  const [effect, setEffect] = useState("");
-  const [requests, setRequests] = useState<Request[]>([]);
+  const [ops, setOps] = useState<Op[]>(kept.ops ?? []);
+  const [effect, setEffect] = useState(kept.effect ?? "");
+  const [requests, setRequests] = useState<Request[]>(kept.requests ?? []);
   /** Each time the readiness score moved, and why. */
-  const [moves, setMoves] = useState<Moves>(NO_MOVES);
-  const [scope, setScope] = useState<Scope>(NO_SCOPE);
-  const [wrong, setWrong] = useState<string[]>([]);
-  const [letter, setLetter] = useState<Letter>(NEW_LETTER);
+  const [moves, setMoves] = useState<Moves>(kept.moves ?? NO_MOVES);
+  const [scope, setScope] = useState<Scope>(kept.scope ?? NO_SCOPE);
+  const [wrong, setWrong] = useState<string[]>(kept.wrong ?? []);
+  const [letter, setLetter] = useState<Letter>(kept.letter ?? NEW_LETTER);
+  const [writer, setWriter] = useState<Writer>(kept.writer ?? NEW_WRITER);
+  const [saveProblem, setSaveProblem] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const [tab, setTab] = useState<Tab>("Review");
   const [selectedId, setSelectedId] = useState(() => (openQuestions(points)[0] ?? points[0])?.id ?? "");
   /** Goes up each time a point is picked in the strip, even if it was already the selected one. */
   const [picked, setPicked] = useState(0);
-  const [leaving, setLeaving] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // All the tabs don't fit on a small phone, so keep the open one in sight.
@@ -209,6 +229,64 @@ export function ReviewScreen(props: Props) {
     setRequests((all) => all.map((x) => (x.id === id ? { ...x, appliedAt: at } : x)));
   }
 
+  const openPoints = openQuestions(live);
+  const request = requests.filter((r) => !r.appliedAt && r.status !== "rejected").at(-1);
+  const facts: Facts = {
+    title,
+    confirmed: live.filter((p) => p.status === "confirmed").map((p) => ({ field: p.field, value: p.value })),
+    questions: chosen.map((q) => q.text),
+    open: openPoints.map((p) => p.field),
+    ideas: openPoints.filter((p) => p.proposal).map((p) => ({ field: p.field, value: p.proposal })),
+    changes: changes.filter((c) => c.kind !== "settled" && !["approved", "declined"].includes(standing(c, scope.answers[c.id]))).map((c) => ({ field: c.field, before: c.before, after: c.after })),
+    request: request ? { id: request.id, rows: request.rows.map((r) => ({ field: r.name, before: r.before, after: r.gone ? "" : r.after })), effect: request.effect } : null,
+    scopeSaved: !!version,
+    deliverables: delivery.units.map((u) => ({ name: u.name, done: u.progress === "Done" })),
+  };
+
+  const conflicts = live.filter(inConflict);
+  const openRisks = riskList.filter((x) => x.state === "open").map((x) => x.risk);
+  const fresh = changes.filter((c) => c.kind !== "settled" && ["new", "unclear"].includes(standing(c, scope.answers[c.id])));
+  const brief = {
+    questions: openPoints.filter((p) => p.question.trim()).map((p) => p.question.trim()),
+    confirmed: facts.confirmed.map((c) => `${c.field}: ${c.value}`),
+    unclear: openPoints.filter((p) => p.status === "unclear").map((p) => p.field),
+    missing: openPoints.filter((p) => p.status === "missing").map((p) => p.field),
+    approvals: [
+      ...requests.filter((r) => r.status === "sent").map((r) => `${r.id}: waiting for the client`),
+      ...changes.filter((c) => ["asked", "waiting"].includes(standing(c, scope.answers[c.id]))).map((c) => `${c.field}: change waiting for approval`),
+    ],
+    changes: fresh.map((c) => `${c.field}: ${c.before || "not set"} → ${c.after || "taken out"}`),
+    contradictions: conflicts.map((p) => p.field),
+    work: { done: delivery.units.filter((u) => u.progress === "Done").length, of: delivery.units.length },
+  };
+  const summary: Summary = {
+    ...brief,
+    title,
+    type: project.used?.name ?? CATEGORIES[category].name,
+    readiness: readiness.score,
+    risks: {
+      high: openRisks.filter((r) => r.severity === "high").length,
+      medium: openRisks.filter((r) => r.severity === "medium").length,
+      low: openRisks.filter((r) => r.severity === "low").length,
+      top: [...openRisks].sort((a, b) => Object.keys(SEVERITIES).indexOf(a.severity) - Object.keys(SEVERITIES).indexOf(b.severity)).slice(0, 3).map((r) => r.title),
+    },
+    status: statusOf(brief, openPoints.some((p) => levelOf(p) === "critical"), !!version),
+    activity: history.filter((e) => !e.quiet).slice(-5).map(({ at, text }) => ({ at, text })),
+    words: project.messages.map((m) => m.text).join("\n"),
+  };
+
+  // Save after every change. Nothing is saved half way through a new check.
+  const state = { project, analysis, points, deliverables, history, overview, order, myWork, choices, rounds, given, myEdits, riskLog, ops, effect, requests, moves, scope, wrong, letter, writer };
+  useEffect(() => {
+    if (!busy) setSaveProblem(props.onSave(state, summary));
+  });
+  useEffect(() => {
+    if (!saveProblem) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [saveProblem]);
+
   const nameOf = (key: string) => points.find((p) => keyOf(p.original) === key)?.field ?? "";
   const show = (id: string) => {
     setSelectedId(id);
@@ -318,11 +396,12 @@ export function ReviewScreen(props: Props) {
         <button
           className="btn ghost"
           type="button"
-          // The first press asks, the second press clears the edits.
-          onClick={() => (leaving ? onClose() : setLeaving(true))}
+          disabled={busy}
+          // If it couldn't be saved, the first press asks, because leaving loses the work.
+          onClick={() => (!saveProblem || leaving ? onClose() : setLeaving(true))}
           onBlur={() => setLeaving(false)}
         >
-          {leaving ? "Discard this brief?" : "New request"}
+          {leaving ? "Leave without saving?" : "All projects"}
         </button>
       </header>
 
@@ -371,6 +450,7 @@ export function ReviewScreen(props: Props) {
           <CopyButton label="Copy questions" text={listText(chosen)} />
         </div>
 
+        {saveProblem && <p className="notice" role="alert"><strong>Your latest changes aren&apos;t saved.</strong> {saveProblem}</p>}
         {analysis.mode === "partial" && (
           <p className="notice">
             <strong>The AI reader&apos;s answer was incomplete, so we kept only the good part.</strong>{" "}
@@ -414,7 +494,7 @@ export function ReviewScreen(props: Props) {
               messages={project.messages}
               busy={busy}
               onMessages={changeMessages}
-              onCloseProject={onClose}
+              onCloseProject={props.onDelete}
               points={live}
               selectedId={selectedId}
               picked={picked}
@@ -569,6 +649,7 @@ export function ReviewScreen(props: Props) {
               onReject={reject}
             />
           )}
+          {tab === "Write" && <ComposeTab writer={writer} facts={facts} language={questionLanguage} onWriter={(patch) => setWriter((w) => ({ ...w, ...patch }))} />}
           {tab === "Questions" && (
             <QuestionsTab
               {...{ questions, chosen, choices, title, letter }}

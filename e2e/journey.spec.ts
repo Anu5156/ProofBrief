@@ -162,16 +162,22 @@ test("refuses a result with an invented quote", async ({ page }) => {
   await expect(page.getByText("The result didn't match the messages")).toBeVisible();
 });
 
-test("starting over asks first, then clears the request", async ({ page }) => {
+test("leaving a project keeps it, and a refresh comes back to it", async ({ page }) => {
   await openExample(page);
-  await page.getByRole("button", { name: "New request" }).click();
-  await page.getByRole("button", { name: "Discard this brief?" }).click();
-  await expect(message(page)).toHaveValue("");
+  await confirmPoint(page, "Deadline", "15 January", "Phone call on Monday");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Confirmed (5)" })).toBeVisible();
+  await page.getByRole("button", { name: "All projects" }).click();
+  await expect(page.getByRole("heading", { name: "Your projects" })).toBeVisible();
+  await page.getByRole("button", { name: /^Open / }).click();
+  await expect(page.getByText("5 of 11 confirmed")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Your projects" })).toBeVisible();
 });
 
 test("the page never scrolls sideways", async ({ page }) => {
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Write", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
@@ -585,7 +591,7 @@ test("open points can't be checked, and checklists can be changed", async ({ pag
 test("fits a small phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await openExample(page);
-  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Graph", "History"]) {
+  for (const tab of ["Review", "Brief", "Questions", "Scope", "Delivery", "Risks", "Readiness", "Write", "Graph", "History"]) {
     await page.getByRole("tab", { name: tab }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     // Nothing may stick out of the white sheet either.
@@ -1105,4 +1111,91 @@ test("project types: special questions, a type of your own, and suggestions", as
   await expect(page.getByRole("heading", { name: "Confirmed (1)" })).toBeVisible(); // Only the date.
   await expect(page.getByRole("button", { name: /We suggest “Version in one colour”/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("writes messages from the project, keeps your edits, and never sends", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("tab", { name: "Write" }).click();
+  const text = page.getByRole("textbox", { name: "Message text" });
+  await expect(text).toHaveValue(/pay online/);
+  const kind = (name: string) => page.getByRole("group", { name: "What to write" }).getByRole("button", { name, exact: true }).click();
+  await kind("Requirement confirmation");
+  await expect(text).toHaveValue(/Budget: .*15,000/);
+  await expect(text).not.toHaveValue(/Deadline/);
+  await page.getByRole("group", { name: "Format" }).getByRole("button", { name: "Email" }).click();
+  await page.getByRole("group", { name: "Tone" }).getByRole("button", { name: "Formal" }).click();
+  await page.getByLabel("Client's name").fill("Asha");
+  await expect(page.getByLabel("Subject")).toHaveValue(/^Please confirm the requirements/);
+  await expect(text).toHaveValue(/^Dear Asha,[\s\S]*Yours sincerely,/);
+  await text.fill("My own words");
+  await page.getByRole("button", { name: "Copy message" }).click();
+  expect(await clipboard(page)).toBe("My own words");
+  await page.getByRole("tab", { name: "Review" }).click();
+  await page.getByRole("tab", { name: "Write" }).click();
+  await expect(text).toHaveValue("My own words");
+  await page.getByRole("button", { name: "Write it again" }).click();
+  await expect(text).toHaveValue(/^Dear Asha,/);
+  await kind("Scope change");
+  await expect(page.getByText("Save an approved scope first")).toBeVisible();
+  await kind("Delivery confirmation");
+  await expect(page.getByText("Nothing is marked done yet.")).toBeVisible();
+  await kind("Meeting summary");
+  await page.getByLabel("What we decided, one on each line").fill("Green boxes");
+  await expect(text).toHaveValue(/- Green boxes/);
+  await expect(page.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+  await expect(page.locator('a[href^="mailto:"], a[href*="wa.me"]')).toHaveCount(0);
+});
+
+test("dashboard: counts, search, filter, sort, archive and delete with a warning", async ({ page }) => {
+  await openExample(page);
+  await page.getByRole("button", { name: "All projects" }).click();
+  await page.getByRole("button", { name: "New project" }).click();
+  await message(page).fill("I need a logo by 5 March 2027.");
+  await page.getByRole("button", { name: "Check this request" }).click();
+  await page.getByRole("textbox", { name: "Project title" }).fill("Cafe logo");
+  await page.getByRole("button", { name: "All projects" }).click();
+
+  const cards = page.locator(".projects > li");
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText("Cafe logo");
+  await expect(cards.first()).toContainText("Needs answers");
+  await expect(cards.first()).toContainText(/\d+ of 100/);
+  await cards.first().getByText("See what is open and settled").click();
+  await expect(cards.first().getByRole("heading", { name: /^Unresolved questions/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Recent activity" })).toBeVisible();
+
+  await page.getByLabel("Search").fill("cakes");
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).not.toContainText("Cafe logo");
+  await page.getByLabel("Search").fill("");
+  await page.getByLabel("Status").selectOption("done");
+  await expect(cards).toHaveCount(0);
+  await page.getByLabel("Status").selectOption("all");
+  await page.getByLabel("Sort by").selectOption("name");
+  await expect(cards).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+
+  // Looking at a project doesn't count as changing it.
+  const stored = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("proofbrief.project.")).map(([k, v]) => k + JSON.parse(v).updatedAt).sort().join());
+  const before = await stored();
+  await page.waitForTimeout(1000);
+  await page.getByRole("button", { name: "Open Cafe logo" }).click();
+  await page.getByRole("tab", { name: "Readiness" }).click();
+  await page.getByRole("button", { name: "All projects" }).click();
+  expect(await stored()).toBe(before);
+
+  await page.getByRole("button", { name: "Archive Cafe logo" }).click();
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("button", { name: "Archived (1)" }).click();
+  await page.getByRole("button", { name: "Restore Cafe logo" }).click();
+  await page.getByRole("button", { name: "Active (2)" }).click();
+
+  await page.getByRole("button", { name: "Delete Cafe logo" }).click();
+  await page.getByRole("button", { name: "Keep it" }).click();
+  await expect(cards).toHaveCount(2);
+  await page.getByRole("button", { name: "Delete Cafe logo" }).click();
+  await page.getByRole("button", { name: "Delete for good" }).click();
+  await expect(cards).toHaveCount(1);
+  await page.reload();
+  await expect(cards).toHaveCount(1);
 });

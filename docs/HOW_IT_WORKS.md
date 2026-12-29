@@ -252,7 +252,7 @@ A type decides what we ask. It never decides what the client said:
 - Detect chooses the type from the message, with plain code. The user can always pick another one.
 - Every type can be changed, copied, brought back to the original, or saved as a file. A file from somebody else always comes in as a
   new type, and is checked before it is used.
-- The user's types are kept in the browser (`localStorage`). Projects are never kept.
+- The user's types are kept in the browser (`localStorage`).
 - An open project keeps the type as it was when the messages were read. "Edit details" and "Save details" use the new version.
 - The built-in types are general knowledge, written by us with AI. They were not measured on real projects.
 
@@ -292,6 +292,23 @@ budgets or dates become one Unclear point that shows both.
 | `components/PointDetail.tsx` | Proof checks, label changes and reasons |
 | `lib/schema.ts` | The contract between frontend and backend |
 | `app/api/analyze/route.ts` | The server route: limits, errors, final safety check |
+
+## Messages to the client
+
+- `lib/compose.ts` writes them with plain code from the open project. No AI is used, so nothing new can be invented.
+- Confirmed points, open questions and your own suggestions stay under separate headings. Only finished work is listed as delivered.
+- There is no send button, mail link or WhatsApp link. The user copies the text.
+- The user's edit is kept for each kind, format and tone. If the project changes afterwards, the screen says so.
+- The Hindi and Kannada lines were drafted with AI. Field names and confirmed values stay as they are in the project.
+
+## Saved projects and the dashboard
+
+- `lib/workspace.ts` saves each project in `localStorage` after every change. Nothing is sent to a server.
+- A saved entry is checked before it is opened. A damaged one is left in place and not listed.
+- The address bar holds only the project's random id, so a refresh or the Back button stays in place.
+- Status, in this order: scope changed, waiting for approval, needs answers (something important or contradicting is open), clarifying, done, in progress (scope approved), ready to agree.
+- Progress counts the work marked done on the Delivery tab.
+- If two tabs edit the same project, the last change wins.
 
 ## Input and projects
 
