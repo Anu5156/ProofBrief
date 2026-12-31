@@ -221,9 +221,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 746 tests of the rules, routes, teams, privacy and benchmark
+npm test                          # 747 tests of the rules, routes, teams, privacy and benchmark
 npx playwright install chromium   # the first time only
-npm run e2e                       # 142 browser tests, including keyboard, tablet and accessibility
+npm run e2e                       # 144 browser tests, including keyboard, tablet and accessibility
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -269,6 +269,10 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - The app keeps the last 20 versions of a project.
 - On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
 
+
+## How AI was used
+
+Much of the code and documentation was written with AI coding assistants, including Claude. While it runs, the app can use Google Gemini to read messages, only if the user allows it.
 
 ## Team Shaurya
 

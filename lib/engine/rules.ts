@@ -152,13 +152,14 @@ function features(r: string): Found[] {
   for (const m of r.matchAll(who)) {
     const c = choice(m[1]);
     const how = ways(r, m.index + m[0].length, c);
+    const title = /^pay (?:at|in|by|cash)\b/i.test(m[1]) ? "How customers pay" : sentenceCase(m[1]);
     if (how) {
-      out.push(make("features", m[0] + how, { field: sentenceCase(m[1]), value: sentenceCase(m[1] + how), about: ["pay", ""] }));
+      out.push(make("features", m[0] + how, { field: title, value: sentenceCase(m[1] + how), about: ["pay", ""] }));
       continue;
     }
     out.push(make("features", m[0], c
-      ? { field: sentenceCase(m[1]), clear: false, reason: c[1], about: [c[2], ""] }
-      : { field: sentenceCase(m[1]), value: sentenceCase(m[1]), about: ["feature", m[1]] }));
+      ? { field: title, clear: false, reason: c[1], about: [c[2], ""] }
+      : { field: title, value: sentenceCase(m[1]), about: ["feature", m[1]] }));
   }
   for (const m of r.matchAll(/\b(?:(?:only\s+)?cash on delivery only|only cash(?: on delivery)?|cash only|cash on delivery)\b/gi)) {
     out.push(make("features", m[0], { field: "Cash payment", value: sentenceCase(m[0]), about: ["pay", ""] }));

@@ -36,11 +36,25 @@ export function impossibleDate(text: string): string {
   return "";
 }
 
+/** The client ruled out paying online. "Pay at the shop" alone doesn't, because both can be offered. */
+const NO_ONLINE = /\b(?:no|not|don['’]?t|do not)\b[^.,;\n]{0,25}\bonline payments?\b|\bcash (?:on delivery )?only\b|\bonly cash\b/i;
+const GATEWAY = /razorpay|stripe|paypal|paytm|phonepe|google pay|payment gateway/i;
+
 /** A confirmed point that fails here goes back to Unclear, with the reason. It is never dropped. */
-export function guard(points: Point[]): { points: Point[]; held: number } {
+export function guard(points: Point[], messages: string[] = []): { points: Point[]; held: number } {
+  const cancelled = messages.map((m) => NO_ONLINE.exec(m)?.[0]).find(Boolean);
   let held = 0;
   const out = points.map((p): Point => {
     if (p.status !== "confirmed" || !p.quote) return p;
+    if (cancelled && p.decision === "integrations" && GATEWAY.test(p.quote.text)) {
+      held++;
+      return {
+        ...p, status: "unclear", value: "",
+        reason: `The client also wrote “${cancelled}”, so this may be cancelled.`,
+        question: `You mentioned ${p.quote.text}, and also wrote “${cancelled}”. Do you still want online payment?`.slice(0, 300),
+        checks: p.checks && { ...p.checks, definite: false },
+      };
+    }
     const date = impossibleDate(p.quote.text);
     // Numbers are already compared with the quote by check 2.
     if (!date) return p;

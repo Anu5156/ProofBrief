@@ -37,3 +37,13 @@ test("a PDF is read, then exports and backup work", async ({ page }) => {
   await page.getByLabel("Restore from a backup").setInputFiles({ name: "b.json", mimeType: "application/json", buffer: saved });
   await expect(page.getByRole("button", { name: /^Open/ }).first()).toBeVisible();
 });
+
+test("the less used tabs wait behind More", async ({ page }) => {
+  await page.goto("/#new");
+  await page.evaluate(() => localStorage.removeItem("proofbrief.tabs"));
+  await page.getByRole("button", { name: "Bakery" }).click();
+  await page.getByRole("button", { name: "Check this request" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(7);
+  await page.getByRole("button", { name: "More tabs" }).click();
+  await expect(page.getByRole("tab")).toHaveCount(15);
+});

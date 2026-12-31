@@ -80,6 +80,9 @@ const WHY_NO_AI = {
 } as const;
 const TABS = ["Review", "Brief", "Questions", "Scope", "Delivery", "Decisions", "Client", "Risks", "Readiness", "Write", "Graph", "History", "Export", "Language", "Team"] as const;
 type Tab = (typeof TABS)[number];
+/** Shown at first. The rest are one press away, and the choice is remembered. */
+const MAIN: Tab[] = ["Review", "Brief", "Questions", "Scope", "Client", "Readiness", "Export"];
+const ALL_TABS = "proofbrief.tabs";
 
 /** A saved project, as it was on this screen. */
 export type Kept = Partial<{
@@ -577,11 +580,18 @@ export function ReviewScreen(props: Props) {
     return recheck(project.template === "auto" && project.used?.id === "custom" ? prepare(next, props.types.all) : next, cause);
   }
 
+  const [more, setMore] = useState(() => { try { return localStorage.getItem(ALL_TABS) === "all"; } catch { return false; } });
+  const tabs = TABS.filter((t) => more || MAIN.includes(t) || t === tab);
+  function toggleMore() {
+    setMore(!more);
+    try { localStorage.setItem(ALL_TABS, more ? "main" : "all"); } catch { /* It still works for now. */ }
+  }
+
   function onTabKey(e: KeyboardEvent) {
     const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;
     e.preventDefault();
-    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length];
+    const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
     setTab(next);
     document.getElementById(`tab-${next}`)?.focus();
   }
@@ -591,7 +601,7 @@ export function ReviewScreen(props: Props) {
       <header className="bar">
         <Logo />
         <div className="tabs" role="tablist" aria-label="Result" onKeyDown={onTabKey}>
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               key={t}
               id={`tab-${t}`}
@@ -607,6 +617,7 @@ export function ReviewScreen(props: Props) {
             </button>
           ))}
         </div>
+        <button className="link more-tabs" type="button" aria-expanded={more} onClick={toggleMore}>{more ? "Fewer tabs" : "More tabs"}</button>
         <button
           className="btn ghost"
           type="button"

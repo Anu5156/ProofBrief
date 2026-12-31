@@ -1,4 +1,6 @@
 import { createHmac } from "node:crypto";
+import { buildAnalysis } from "../lib/engine/analyze";
+import { requestSchema } from "../lib/schema";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -134,4 +136,12 @@ describe("backup", () => {
     expect(JSON.parse(backup(box(), "now")).projects).toEqual([]);
   });
   it("stops spreadsheet formulas", () => expect(cell('=HYPERLINK("x")')).toBe('"\'=HYPERLINK(""x"")"'));
+});
+
+describe("cancelled online payment", () => {
+  const gateway = (text: string) => buildAnalysis(requestSchema.parse({ messages: [{ id: "m-1", text }], category: "auto", type: "", language: "auto", ai: false }), null).points.find((p) => p.field === "Razorpay");
+  it("is not left confirmed", () => {
+    expect(gateway("Customers pay with Razorpay. Actually, we don't need online payment.")).toMatchObject({ status: "unclear", value: "" });
+    expect(gateway("Customers pay with Razorpay, or pay at the shop.")).toMatchObject({ status: "confirmed" });
+  });
 });

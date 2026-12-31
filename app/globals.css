@@ -899,3 +899,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; }
 .backup .link { color: var(--on-night); }
 .backup .soft { color: var(--on-night-soft); }
 .backup input { max-width: 100%; }
+.more-tabs { color: var(--on-night); white-space: nowrap; }
+@media (max-width: 1100px) { .more-tabs { order: 4; } }
+.consent { padding: 10px 14px; border: 2px solid var(--topaz); border-radius: 8px; font-weight: 600; }
+.foot { justify-content: center; }

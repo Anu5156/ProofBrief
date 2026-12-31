@@ -19,6 +19,6 @@ export function buildAnalysis(r: AnalyzeRequest, ai: Parsed | null): Analysis {
   const rules = ruleCandidates(r.messages.map((m) => m.text), ctx);
   const checked = checkEvidence(r.messages, dedupe(ai?.candidates ?? []).kept, rules, ctx);
   const { rejected } = checked;
-  const { points } = guard(checked.points);
+  const { points } = guard(checked.points, r.messages.map((m) => m.text));
   return { mode: !ai ? "rules-only" : ai.complete ? "full" : "partial", rejected, points };
 }

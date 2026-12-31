@@ -4,7 +4,8 @@ const channel = process.env.PW_CHANNEL; // for example PW_CHANNEL=chrome
 
 export default defineConfig({
   testDir: "e2e",
-  use: { baseURL: "http://localhost:3100", permissions: ["clipboard-read", "clipboard-write"] },
+  // Tests start with every tab shown. e2e/import.spec.ts checks the short row.
+  use: { baseURL: "http://localhost:3100", permissions: ["clipboard-read", "clipboard-write"], storageState: { cookies: [], origins: [{ origin: "http://localhost:3100", localStorage: [{ name: "proofbrief.tabs", value: "all" }] }] } },
   projects: [
     { name: "laptop", use: { ...devices["Desktop Chrome"], channel } },
     { name: "phone", use: { ...devices["Pixel 7"], channel } },
