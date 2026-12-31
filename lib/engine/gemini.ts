@@ -1,7 +1,7 @@
 import { LANGUAGES } from "../language";
 import { CATEGORIES } from "../project";
 import type { AnalyzeRequest } from "../schema";
-import { checklistFor, DECISION_IDS } from "./checklist";
+import { checklistFor } from "./checklist";
 import { parseAnswer, type Parsed } from "./parse";
 import { redactor } from "../privacy";
 import type { Context } from "./types";
@@ -17,12 +17,13 @@ const OUTPUT_SCHEMA = {
   properties: {
     points: {
       type: "array",
-      maxItems: 60,
       items: {
         type: "object",
         properties: {
           message: { type: "integer", description: "Number of the message that the quote comes from" },
-          decision: { type: "string", enum: [...DECISION_IDS] },
+          // No list of allowed values here or a length limit on "points": Google rejects such a schema as too complex.
+          // parse.ts drops any decision we don't know.
+          decision: { type: "string" },
           field: text("Short name for the point, 1 to 4 words, using the client's words"),
           value: text("What the client decided, in the client's own words. Empty if clear is false"),
           quote: text("Exact words copied from the message"),
@@ -94,7 +95,6 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
       systemInstruction: { parts: [{ text: instructions(ctx, request.type) }] },
       contents: [{ role: "user", parts: [{ text: sent }] }],
       generationConfig: {
-        // Without this the model thinks at "medium", which can run past our time limit.
         thinkingConfig: { thinkingLevel: "low" },
         ...(olderFields
           ? { responseMimeType: "application/json", responseJsonSchema: OUTPUT_SCHEMA }
