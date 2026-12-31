@@ -318,7 +318,7 @@ Round 3 also tests bad input, empty screens and repeated tries. After that: inte
 
 ## How AI was used
 
-Much of the code and documentation was written with AI coding assistants, including Claude. While it runs, the app can use Google Gemini to read messages, only if the user allows it.
+Much of the code and documentation was written with AI coding assistants, including Claude, ChatGPT, Google Gemini. While it runs, the app can use Google Gemini to read messages, only if the user allows it.
 
 ## Team Shaurya
 
