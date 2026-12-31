@@ -18,6 +18,7 @@ import { deliverablesOf, editValue, inConflict, levelOf, keyOf, relabel, resolve
 import { buildQuestions, listText, MOST, pick, type Choice } from "@/lib/questions";
 import { CATEGORIES, inOrder, localNow, MAX_MESSAGES, MAX_TOTAL, newMessage, resolveCategory, SOURCES, type Message, type Project } from "@/lib/project";
 import type { Analysis, Quote } from "@/lib/schema";
+import { NextStep } from "./NextStep";
 import { BriefTab } from "./BriefTab";
 import { GraphTab } from "./GraphTab";
 import { ReadinessTab } from "./ReadinessTab";
@@ -674,6 +675,8 @@ export function ReviewScreen(props: Props) {
           </ul>
           <CopyButton label="Copy questions" text={listText(chosen)} />
         </div>
+
+        {tab === "Review" && <NextStep waiting={waiting.length} open={questions.length} agreed={scope.versions.length > 0} onGo={setTab} />}
 
         {saveProblem && <p className="notice" role="alert"><strong>Your latest changes aren&apos;t saved.</strong> {saveProblem}</p>}
         {analysis.mode === "partial" && (

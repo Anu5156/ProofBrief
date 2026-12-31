@@ -903,3 +903,16 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; }
 @media (max-width: 1100px) { .more-tabs { order: 4; } }
 .consent { padding: 10px 14px; border: 2px solid var(--topaz); border-radius: 8px; font-weight: 600; }
 .foot { justify-content: center; }
+
+/* The next step, above the result. */
+.next-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; max-width: 1216px; margin: 0 auto 20px; padding: 14px 18px; border: 1px solid var(--hair); border-radius: 10px; }
+.next-step ol { display: flex; flex-wrap: wrap; gap: 6px 18px; width: 100%; margin: 0; padding: 0; list-style: none; counter-reset: step; color: var(--on-night-soft); font-size: 0.85rem; }
+.next-step li { counter-increment: step; }
+.next-step li::before { content: counter(step) ". "; }
+.next-step li[data-done]::before { content: "✓ "; color: var(--emerald); }
+.next-step li[aria-current] { color: var(--on-night); font-weight: 700; }
+.next-step p { flex: 1 1 260px; margin: 0; }
+.next-step > div { display: flex; flex-wrap: wrap; gap: 10px; }
+@media print { .next-step { display: none; } }
+@media (max-width: 1280px) { .next-step { margin-inline: 32px; } }
+@media (max-width: 640px) { .next-step { margin-inline: 16px; } }
