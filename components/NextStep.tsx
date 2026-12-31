@@ -1,3 +1,5 @@
+import { MOST } from "@/lib/questions";
+
 /** One line that tells a first-time user what to do now. */
 export function NextStep({ waiting, open, agreed, onGo }: {
   waiting: number;
@@ -11,7 +13,7 @@ export function NextStep({ waiting, open, agreed, onGo }: {
     : agreed
       ? ["The scope is agreed. When the client asks for something new, add the message and compare.", [["Compare changes", "Scope"]]]
       : open
-        ? [`Ask your client ${open === 1 ? "one question" : `${open} questions`}. Copy them, or send a link they can answer on.`, [["See the questions", "Questions"], ["Make a client link", "Client"]]]
+        ? [`${open === 1 ? "One question is" : `${open} questions are`} still open. ${open > MOST ? `Send the ${MOST} that matter most first` : "Copy and send"}, or make a link your client can answer on.`, [["See the questions", "Questions"], ["Make a client link", "Client"]]]
         : ["Nothing is left to ask. Save the scope you both agree on.", [["Agree the scope", "Scope"]]];
   return (
     <section className="next-step" aria-label="Next step">
