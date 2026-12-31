@@ -93,9 +93,13 @@ async function askOnce(request: AnalyzeRequest, ctx: Context, olderFields: boole
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: instructions(ctx, request.type) }] },
       contents: [{ role: "user", parts: [{ text: sent }] }],
-      generationConfig: olderFields
-        ? { responseMimeType: "application/json", responseJsonSchema: OUTPUT_SCHEMA }
-        : { responseFormat: { text: { mimeType: "application/json", schema: OUTPUT_SCHEMA } } },
+      generationConfig: {
+        // Without this the model thinks at "medium", which can run past our time limit.
+        thinkingConfig: { thinkingLevel: "low" },
+        ...(olderFields
+          ? { responseMimeType: "application/json", responseJsonSchema: OUTPUT_SCHEMA }
+          : { responseFormat: { text: { mimeType: "APPLICATION_JSON", schema: OUTPUT_SCHEMA } } }),
+      },
     }),
     signal: AbortSignal.timeout(timeout),
     cache: "no-store",
