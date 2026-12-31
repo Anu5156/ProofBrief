@@ -162,6 +162,16 @@ The finished brief can be translated. Headings come from our own list. Tool name
 
 The app keeps no copy of either on its server. Google's own terms decide what Google keeps; on the free plan it may use the text to improve its products.
 
+## Files, exports and other tools
+
+- **Bring in files:** add up to 5 `.txt`, `.pdf`, `.docx` or `.eml` files (4 MB each), or paste a WhatsApp export. You tick who the client is, so only their words count. Long conversations are fitted to 20 messages and 30,000 characters, and the app says what it left out. Scanned PDFs and images are not read. The file checks are not a virus scanner.
+- **Export:** Word, PDF (through Print), plain text, JSON, a requirements CSV and a software requirements specification.
+- **Backup:** download all projects from the dashboard and restore them in another browser. The file isn't encrypted.
+- **API:** set `PROOFBRIEF_API_KEY` (20 characters or more), then `POST /api/v1/analyze` with `Authorization: Bearer <key>` and `{ "messages": ["…"] }`. Gemini is used only if you add `"ai": true`.
+- **Webhook:** set `WEBHOOK_URL` to be told when a client replies on a review link. It sends the link ID and time, never client text. With `WEBHOOK_SECRET`, the body is signed in `X-ProofBrief-Signature`.
+
+The analysis runs in three tracked steps (read with AI, check the evidence, verify the result). These are steps in one pipeline, not separate AI agents.
+
 ## Quality, testing and insights
 
 **Checks on every AI answer.** The answer must match a fixed JSON shape. A quote that isn't in the message is rejected, repeats are counted once, and a date that doesn't exist (31 February) is never confirmed. If Gemini is out of quota, too slow, refused or unreadable, the app says which and uses its own rules.
@@ -211,9 +221,9 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 ```bash
 npm run typecheck
-npm test                          # 724 tests of the rules, routes, teams, privacy and benchmark
+npm test                          # 746 tests of the rules, routes, teams, privacy and benchmark
 npx playwright install chromium   # the first time only
-npm run e2e                       # 138 browser tests, including keyboard, tablet and accessibility
+npm run e2e                       # 142 browser tests, including keyboard, tablet and accessibility
 ```
 
 The browser tests use a stand-in for Gemini that makes mistakes on purpose, such as inventing a quote. We wrote the test cases ourselves, so passing them is not a measure of accuracy on real messages.
@@ -235,7 +245,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 | Layer | Choice |
 | --- | --- |
 | Frontend | Next.js 16, React 19, TypeScript, plain CSS |
-| Backend | Next.js routes for the AI check and the review links, with every input checked by Zod |
+| Backend | Next.js routes for the AI check, file reading, the API and the review links, with every input checked by Zod |
 | AI | Google Gemini, with our own rules as a fallback |
 | Database | None. Projects are saved in your browser (`localStorage`). Review links and team workspaces are small files on the server, in `.data/` |
 | Tests | Vitest and Playwright |
@@ -243,6 +253,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 ## Known limits
 
 - It proves that the client **wrote** something, not that we understood it. The user has the final say.
+- There are no user accounts and no database. Cloud document import and project-management tool integrations are not built.
 - Our own rules know common phrases only. Without Gemini, unusual wording is missed.
 - Team workspaces, like review links, need a server with a disk that lasts and one running copy of the app. Use https, so the sign-in cookie is protected.
 - Anyone holding an unused invite link can join with it, so send it privately.
@@ -250,7 +261,7 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - Stored files on the server are not encrypted.
 - Hiding personal details uses patterns, so it can miss some.
 - Hindi and Kannada lines were drafted with AI, and a fluent speaker still has to check them.
-- Projects live in one browser. They don't move to another device, clearing browser data removes them, and they aren't encrypted. Download the brief to keep a copy.
+- Projects live in one browser. They don't move to another device, clearing browser data removes them, and they aren't encrypted. Download a backup to keep a copy.
 - The client has no login. The name on a reply isn't verified, so check it came from them before you accept it.
 - Review links need a server with a disk that lasts, such as your own machine or a virtual server. They don't work on serverless hosting such as Vercel. A `localhost` link opens only on the same computer.
 - Making a link puts a copy of the brief on that server until a week after it expires. Set `REVIEW_DIR` to choose the folder.

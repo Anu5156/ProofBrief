@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DOCUMENTS, documentFor, type DocumentId, type Sources } from "@/lib/documents";
+import { requirementsCsv } from "@/lib/csv";
 import { docx } from "@/lib/docx";
 import { download } from "@/lib/export";
 import { printAs } from "@/lib/print";
@@ -35,6 +36,8 @@ export function ExportTab({ sources }: { sources: Sources }) {
             <CopyButton label="Copy text" text={toText(report)} />
             <button className="btn quiet" type="button" onClick={() => download(`${name}.docx`, docx(report), "application/vnd.openxmlformats-officedocument.wordprocessingml.document")}>Download Word</button>
             <button className="btn quiet" type="button" onClick={() => printAs(name)}>Print or save as PDF</button>
+            <button className="btn quiet" type="button" onClick={() => download(`${fileName(`${report.project} - requirements`)}.csv`, requirementsCsv(sources), "text/csv;charset=utf-8")}>Requirements CSV</button>
+            <button className="btn quiet" type="button" onClick={() => download(`${name}.json`, JSON.stringify(report, null, 2), "application/json")}>Download JSON</button>
           </div>
         </div>
         <label className="field-block">Document<select value={id} onChange={(e) => setId(e.target.value as DocumentId)}>

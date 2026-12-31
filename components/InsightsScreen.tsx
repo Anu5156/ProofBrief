@@ -128,7 +128,7 @@ function Usage({ metrics, feedback, prices }: Server) {
   const total: Record<string, number> = {};
   for (const day of Object.values(metrics)) for (const [k, n] of Object.entries(day)) total[k] = (total[k] ?? 0) + n;
   const n = (k: string) => total[k] ?? 0;
-  const failed = Object.keys(total).filter((k) => k.startsWith("fail_"));
+  const failed = Object.keys(total).filter((k) => k.startsWith("fail_") && !k.startsWith("fail_step_"));
   const cost = (n("tokensIn") * prices.input + n("tokensOut") * prices.output) / 1_000_000;
   const rated = feedback.length ? feedback.reduce((a, f) => a + f.rating, 0) / feedback.length : 0;
   return (
@@ -143,6 +143,7 @@ function Usage({ metrics, feedback, prices }: Server) {
         <div><dt>System failure rate</dt><dd>{percent(n("errors"), n("analyses") + n("errors"))}</dd></div>
         <div><dt>Invented quotes rejected</dt><dd>{n("rejected")}</dd></div>
         <div><dt>Duplicate results removed</dt><dd>{n("duplicates")}</dd></div>
+        <div><dt>Average time per step</dt><dd>AI {seconds(n("analyses") ? n("ms_step_ai") / n("analyses") : null)}, evidence check {seconds(n("analyses") ? n("ms_step_check") / n("analyses") : null)}</dd></div>
       </dl>
       <h3>Feedback ({feedback.length})</h3>
       {feedback.length > 0 && <p>Average ease: {rated.toFixed(1)} of 5</p>}

@@ -89,6 +89,7 @@ test("every document previews, copies and downloads as Word", async ({ page }, i
   const choose = page.getByRole("combobox", { name: /^Document/ });
   const preview = page.getByRole("article", { name: "Document preview" });
   for (const id of await choose.locator("option").evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))) {
+    await page.waitForTimeout(150); // Chrome ignores more than 10 downloads within a second.
     await choose.selectOption(id);
     await expect(preview.locator("h2").first()).toBeVisible();
     await expect(preview).toContainText("Version:");

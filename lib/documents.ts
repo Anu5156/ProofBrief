@@ -38,6 +38,7 @@ export const DOCUMENTS = {
   criteria: "Acceptance criteria",
   decisions: "Decision history",
   history: "Project history",
+  srs: "Software requirements specification",
 } as const;
 export type DocumentId = keyof typeof DOCUMENTS;
 
@@ -152,9 +153,29 @@ function historySections(s: Sources): Section[] {
   ].map((x) => (x.blocks.length ? x : { ...x, blocks: [{ p: "Nothing has changed between versions yet." }] }));
 }
 
+const SRS: [string, string[]][] = [
+  ["1. Introduction", ["project", "objective"]],
+  ["2. Functional requirements", ["pages", "features", "integrations", "deliverables", "quantities"]],
+  ["3. Non-functional requirements", ["quality", "testing"]],
+  ["4. Design requirements", ["style", "images", "text"]],
+  ["5. Technical requirements", ["technology", "hosting"]],
+  ["6. Constraints and terms", ["deadline", "budget", "payment", "constraints", "revisions", "approval", "delivery", "done", "clientTasks", "builderTasks"]],
+];
+
+/** Only what is confirmed is written as a requirement. Everything open is listed apart. */
+function srsSections(s: Sources): Section[] {
+  const row = (p: EditablePoint) => [reqId(s.ids[keyOf(p.original)]), p.field, p.value || "To be confirmed", reference(p, s.input.messages)];
+  const confirmed = live(s).filter((p) => p.status === "confirmed");
+  return [
+    ...SRS.map(([title, ids]) => ({ title, blocks: table(["ID", "Requirement", "Detail", "Source"], confirmed.filter((p) => ids.includes(p.decision)).map(row), "Nothing confirmed yet.") })),
+    { title: "7. To be confirmed", blocks: table(["ID", "Item", "Question"], live(s).filter((p) => p.status !== "confirmed").map((p) => [reqId(s.ids[keyOf(p.original)]), p.field, p.question || "Not asked"])) },
+    ...criteriaSections(s).map((x, i) => (i ? x : { ...x, title: `8. Acceptance criteria: ${x.title}` })),
+  ];
+}
+
 const BUILD: Record<Exclude<DocumentId, "all">, (s: Sources) => Section[]> = {
   brief: briefSections, checklist: checklistSections, questions: questionSections, trace: traceSections, scope: scopeSections,
-  risks: riskSections, criteria: criteriaSections, decisions: decisionReport, history: historySections,
+  risks: riskSections, criteria: criteriaSections, decisions: decisionReport, history: historySections, srs: srsSections,
 };
 
 export function documentFor(id: DocumentId, s: Sources): Report {

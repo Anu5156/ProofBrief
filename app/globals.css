@@ -890,3 +890,12 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; }
 .sheet .facts { display: grid; gap: 10px; margin: 14px 0 20px; }
 .sheet .facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); }
 .sheet .facts dt { font-weight: 600; }
+.import { margin: 8px 0 14px; }
+.import input[type="file"] { max-width: 100%; }
+.import fieldset { border: 0; padding: 0; margin: 6px 0; display: grid; gap: 4px; }
+.import .preview { margin: 6px 0 12px; padding-left: 20px; overflow-wrap: anywhere; }
+.foot { flex-wrap: wrap; gap: 16px 40px; align-items: flex-start; }
+.backup { display: grid; gap: 8px; justify-items: start; max-width: 420px; color: var(--on-night-soft); }
+.backup .link { color: var(--on-night); }
+.backup .soft { color: var(--on-night-soft); }
+.backup input { max-width: 100%; }

@@ -1,4 +1,6 @@
 import { rate, ratings } from "@/lib/usage";
+import type { DecisionId } from "@/lib/engine/checklist";
+import { OPTIONS } from "@/lib/options";
 import { useId, useState } from "react";
 import { LEVEL_IDS, LEVELS } from "@/lib/engine/impact";
 import type { Language } from "@/lib/language";
@@ -105,6 +107,9 @@ export function QuestionsTab(props: Props) {
               onUpdate(p.id, (x) => ({ ...x, question }));
             }}
           />
+          {!p.proposal && !p.conflict && OPTIONS[p.decision as DecisionId] && /^[\x20-\x7e‘’“”]*$/.test(p.question) && !p.question.includes("For example:") && (
+            <p><button className="link" type="button" aria-label={`Add answer choices for ${p.field}`} onClick={() => onUpdate(p.id, (x) => ({ ...x, question: `${x.question} (For example: ${OPTIONS[p.decision as DecisionId]!.join(" / ")}.)`.slice(0, 300) }))}>Add answer choices</button></p>
+          )}
           <p className="soft">{q.why}{q.after.length > 0 && ` Settle ${q.after.join(" and ")} first, because it can change this question.`}</p>
           {q.answered && <p className="warn">The client already answered this. {q.answered}</p>}
           {q.followUp && <details><summary>Follow-up question</summary><p>{q.followUp} <CopyButton small label="Copy" name={`Copy the follow-up about ${p.field}`} text={q.followUp} /></p></details>}

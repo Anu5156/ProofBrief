@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { checkShare, type Share } from "@/lib/share";
 import { when } from "@/lib/project";
 import { arrange, percent, SORTS, STATUSES, type Filter, type Saved, type Sort, type Status } from "@/lib/workspace";
+import { Backup } from "./Backup";
 import { Dialog } from "./Dialog";
 import { Feedback } from "./Feedback";
 import { toast } from "./Toasts";
@@ -157,7 +158,7 @@ export function Dashboard({ projects, onOpen, onNew, onArchive, onDelete, onEver
           </>
         )}
       </main>
-      <footer className="foot"><Feedback /></footer>
+      <footer className="foot"><Backup /><Feedback /></footer>
 
       {privacy && <Privacy projects={projects} onExpire={(ids) => ids.forEach(onDelete)} onEverything={() => { setPrivacy(false); onEverything(); }} onClose={() => setPrivacy(false)} />}
 

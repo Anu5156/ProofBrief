@@ -1,9 +1,13 @@
 import { useId, useState } from "react";
-import { ORIGINS, type EditablePoint, type Relabel, type Ruling } from "@/lib/points";
+import { LEVELS } from "@/lib/engine/impact";
+import { levelOf, ORIGINS, type EditablePoint, type Relabel, type Ruling } from "@/lib/points";
 import { inOrder, SOURCES, when, type Message } from "@/lib/project";
 import type { Quote } from "@/lib/schema";
 
 type Rival = EditablePoint["rivals"][number];
+
+/** A clash matters as much as the decision it is about. */
+const severity = (p: EditablePoint) => LEVELS[levelOf(p)];
 
 export function Statements({ point: p, messages, action }: { point: EditablePoint; messages: Message[]; action?: (r: Rival, i: number) => React.ReactNode }) {
   const ordered = inOrder(messages);
@@ -46,6 +50,7 @@ export function Conflict({ point: p, messages, onDecide }: { point: EditablePoin
     <section className="conflict" aria-label="Conflict">
       <h4>These statements don&apos;t fit together</h4>
       <p>{p.original.reason.split(" The client wrote ")[0]} The client doesn&apos;t say which one counts, so we don&apos;t choose.</p>
+      <p className="soft">How serious: {severity(p)}</p>
       <Statements point={p} messages={messages} action={(r, i) => (
         <button className="link" type="button" aria-label={`“${r.quote.text}” is right`} onClick={() => setDraft({ value: r.value, quote: r.quote, against: others(i), label: `“${r.quote.text}” is right` })}>This one is right</button>
       )} />

@@ -1,6 +1,7 @@
 import { allowed } from "@/lib/rate-limit";
 import { accept, otherSite, reply, visitor as from } from "@/lib/server/http";
 import { answerSchema } from "@/lib/review";
+import { notify } from "@/lib/server/webhook";
 import { answer, close, forOwner, view, type Refusal } from "@/lib/server/reviews";
 
 export const runtime = "nodejs";
@@ -42,7 +43,9 @@ export async function POST(req: Request, { params }: Context) {
   const parsed = answerSchema.safeParse(got.data);
   if (!parsed.success) return reply({ error: "Write your name, and keep each answer under 1,000 characters." }, 400);
   const saved = await answer(id, key, code, parsed.data);
-  return typeof saved === "string" ? refuse(saved) : reply(saved, 201);
+  if (typeof saved === "string") return refuse(saved);
+  await notify("client_replied", { linkId: id });
+  return reply(saved, 201);
 }
 
 export async function DELETE(req: Request, { params }: Context) {

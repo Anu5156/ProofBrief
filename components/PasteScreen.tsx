@@ -9,6 +9,7 @@ import { DetailsFields, SourceFields, type Details, type TypeList } from "./Fiel
 import { About, FirstTime } from "./About";
 import { Feedback } from "./Feedback";
 import { Gem } from "./Gem";
+import { ImportPanel } from "./ImportPanel";
 import { Logo } from "./Logo";
 
 const isExample = (text: string) => EXAMPLES.some((e) => e.text === text);
@@ -159,6 +160,7 @@ export function PasteScreen({ saved, onProjects, types, onTypes, onStart, onDemo
           {text.trim() && more.length < 5 && !loading && (
             <p><button className="link" type="button" onClick={() => setMore((list) => [...list, ""])}>Add another message</button></p>
           )}
+          <ImportPanel pasted={text} busy={loading} onUse={(messages) => { setLoading(true); setProblem(null); onStart(messages, details).catch((e) => { setLoading(false); setProblem({ message: e instanceof Error ? e.message : "Something went wrong. Try again.", canContinue: false }); }); }} />
           {loading && <progress className="working" aria-label="Analysis in progress" />}
           <div className="actions">
             <button className="btn" type="submit" disabled={loading}>

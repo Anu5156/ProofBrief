@@ -2,15 +2,16 @@ import { useState } from "react";
 import { printAs } from "@/lib/print";
 import { when } from "@/lib/project";
 import { BANDS, costText, LIMITS, NOT_CHECKED, PART_IDS, PARTS, POINT_SCORES, READINESS_NOTICE, readinessReport, sum, WEIGHTS, type Item, type Move, type Readiness } from "@/lib/readiness";
+import type { Score } from "@/lib/scores";
 import { fixLabel, type Fix } from "@/lib/risks";
 import { reportText } from "@/lib/scope";
 import { CopyButton } from "./CopyButton";
 
-type Props = { readiness: Readiness; moves: Move[]; title: string; onFix: (f: Fix) => void };
+type Props = { readiness: Readiness; moves: Move[]; title: string; onFix: (f: Fix) => void; others: Score[] };
 type View = "score" | "formula" | "report";
 const SHOWN = 5;
 
-export function ReadinessTab({ readiness: r, moves, title, onFix }: Props) {
+export function ReadinessTab({ readiness: r, moves, title, onFix, others }: Props) {
   const [view, setView] = useState<View>("score");
   const [all, setAll] = useState(false);
   const report = readinessReport(r, moves, title, when);
@@ -56,6 +57,11 @@ export function ReadinessTab({ readiness: r, moves, title, onFix }: Props) {
               <ol className="factors">{(all ? r.factors : r.factors.slice(0, SHOWN)).map((f) => <Factor key={f.id} f={f} onFix={onFix} />)}</ol>
             )}
             {r.factors.length > SHOWN && <button className="link" type="button" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${r.factors.length}`}</button>}
+          </section>
+
+          <section className="fields" aria-label="Other measures">
+            <div className="section-head"><h3>Other measures</h3></div>
+            <ul className="plain">{others.map((o) => <li key={o.name}><strong>{o.name}: {o.value === null ? "nothing to measure yet" : `${o.value}%`}</strong> <span className="soft">{o.how}</span></li>)}</ul>
           </section>
 
           <section className="fields" aria-label="What this score doesn't check">

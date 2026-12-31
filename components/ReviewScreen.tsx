@@ -50,6 +50,7 @@ import { ExportTab } from "./ExportTab";
 import { LanguageTab } from "./LanguageTab";
 import { TeamTab } from "./TeamTab";
 import { finishTask } from "@/lib/usage";
+import { scores } from "@/lib/scores";
 import { ClientTab } from "./ClientTab";
 import { ReviewTab } from "./ReviewTab";
 
@@ -881,7 +882,7 @@ export function ReviewScreen(props: Props) {
               onShow={show}
             />
           )}
-          {tab === "Readiness" && <ReadinessTab readiness={readiness} moves={moves.list} title={title} onFix={doFix} />}
+          {tab === "Readiness" && <ReadinessTab others={scores(points, scope.versions.length ? { approved: scope.versions.at(-1)!.items.length, differences: changes.length } : null)} readiness={readiness} moves={moves.list} title={title} onFix={doFix} />}
           {tab === "Graph" && (
             <GraphTab
               graph={buildGraph({ points, messages: project.messages, rounds, deliverables: shown, delivery, scope, changes, history, ids, edges: dependencies.edges })}
