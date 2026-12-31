@@ -4,6 +4,7 @@ import { clash } from "./clash";
 import { askedFor, decision, DECISION_IDS } from "./checklist";
 import { AMOUNT, CHANGE, FULL_DATE, HEDGE, LIMIT, NEGATION, TAKE_OUT } from "./lexicon";
 import { askIn, ASK_ABOUT } from "./phrases";
+import { openChoice } from "./rules";
 import { splitCompound } from "./split";
 import { clauseAround, findQuote, sameWord, sentenceAround, sentenceCase, words } from "./text";
 import type { Candidate, Context } from "./types";
@@ -120,6 +121,23 @@ const PRIORITY = { critical: 21, important: 31, optional: 59 };
 
 /** Things a client can ask for in one message and drop in the next. */
 const CAN_DROP = new Set<string>(["pages", "features", "deliverables", "integrations", "technology", "quality"]);
+
+/** "Order cakes" may mean paying online or sending an enquiry. "Customers can pay online" answers that. */
+function settleOrders(points: Kept[]) {
+  const online = /\b(?:pay(?:ment)?s?\s+online|online\s+pay(?:ment)?s?)\b/i;
+  const paid = points.find((p) => p.decision === "features" && p.status === "confirmed" && !isNo(p.value) && online.test(p.value));
+  if (!paid?.quote) return;
+  for (const p of points) {
+    // Only a point whose single doubt is how the order is paid. A vague or undecided one stays open.
+    const onlyPayment = p.decision === "features" && p.status === "unclear" && !p.conflict && !p.ambiguities.length &&
+      p.checks?.supported !== false && /\b(?:pay|payment|enquiry|inquiry)\b/i.test(p.reason);
+    if (!onlyPayment || !p.quote || !openChoice(p.quote.text) || !/\b(?:order|buy|purchase|shop)/i.test(p.quote.text) || HEDGE.test(p.quote.text) || NEGATION.test(p.quote.text)) continue;
+    const value = sentenceCase(p.quote.text.replace(LEAD_IN, ""));
+    Object.assign(p, { status: "confirmed", value, checks: PASSED, inferred: null, reason: `The client also says “${paid.quote.text}”.` });
+    p.others.push({ ...paid.quote });
+    p.trail.push({ messageId: paid.quote.messageId, words: paid.quote.text, start: paid.quote.start, kind: "clarified", status: "confirmed", value, deliverables: [], because: "" });
+  }
+}
 
 export function checkEvidence(
   messages: { id: string; text: string }[],
@@ -327,6 +345,8 @@ export function checkEvidence(
   [...fromAi.flatMap(splitCompound).flatMap(place(false)), ...fromRules.flatMap(splitCompound).flatMap(place(true))]
     .sort((a, b) => a.at - b.at)
     .forEach(admit);
+
+  settleOrders(kept);
 
   // "3 pages" and five named pages can't both be right.
   const count = kept.find((p) => p.decision === "pages" && p.status === "confirmed" && /^\S+ (?:pages?|screens?)$/i.test(p.value));
