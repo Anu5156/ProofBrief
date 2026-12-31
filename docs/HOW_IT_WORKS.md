@@ -17,6 +17,10 @@ The [README](../README.md) has the short version.
    4. Is a checklist decision left out? Then it is Missing.
 6. The browser checks every quote again, then shows the labels, brief and questions.
 
+After the checks, one more rule applies (`settleOrders` in `lib/engine/evidence.ts`). An order point that was Unclear only
+because payment was not mentioned is settled when the client says customers pay online. "Cash only", a refusal or a "maybe"
+does not settle it.
+
 | If the AI | The app |
 |---|---|
 | fails or times out | retries once, then uses our own rules alone |
@@ -46,6 +50,7 @@ In each case it says so on screen, and Missing becomes "Not checked".
 
 The client's words are on one side and the points on the other. `lib/view.ts` decides which points show:
 
+- **Next step** (`components/NextStep.tsx`): one line that says what to do now: get answers, check a reply or agree the scope.
 - **Filter** by Confirmed, Unclear, Missing, Still open or Edited by you.
 - **Search** names, values, quotes, questions and reasons.
 - **Sort** by label, topic, importance or order in the messages.
@@ -146,8 +151,8 @@ It reads what is written. It can't know that a budget is too small for the work.
 - An answer to a decision that was open when the scope was approved is marked "Was still open", not as a new demand.
 - An unclear request can't be accepted. The client has to explain it first.
 - Only the user writes what a change means for time or price.
-- The client has no account here. The user records their answer. Versions are lost when the page is closed, so download
-  the report or the JSON.
+- The client has no account here. The user records their answer. Versions are saved with the project in this browser.
+  Download the report or the JSON to keep a copy elsewhere.
 
 ### Agreement simulator
 

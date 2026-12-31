@@ -8,9 +8,23 @@
 
 ProofBrief is Team Shaurya's entry for the BriefReady problem statement in the We Code Coders hackathon.
 
-> **Status:** working app. It has been tested with a stand-in for Gemini, not yet with the real API.
+**Live:** https://proofbrief-production.up.railway.app · **Code:** https://github.com/Anu5156/ProofBrief
 
-[See it](#see-it) · [How it works](#how-it-works) · [Run it](#run-it) · [Tests](#tests) · [Limits](#known-limits) · [Team](#team-shaurya)
+> **Status:** working app, deployed. Automated tests use a stand-in for Gemini. The real API has been checked by hand with a few made-up messages only.
+
+[Try it](#try-it-in-two-minutes) · [See it](#see-it) · [How it works](#how-it-works) · [Run it](#run-it) · [Deploy](#deploy-it) · [Tests](#tests) · [Limits](#known-limits) · [Roadmap](#roadmap) · [Team](#team-shaurya)
+
+## Try it in two minutes
+
+No account or key is needed. Leave the AI box unticked to use our own rules only.
+
+1. Open the [live app](https://proofbrief-production.up.railway.app). If a project list shows, press **New project**.
+2. Choose **Bakery**, then **Check this request**.
+3. Press a highlighted phrase to see why it has its label.
+4. In the next step box, press **See the questions**.
+5. Under the message, press **I sent this**, then **Paste the reply**.
+6. Paste `Customers can pay online with UPI` and press **Read this reply**. "Order cakes" becomes Confirmed.
+7. Open **Client**, add your name and press **Create link** to see what your client gets.
 
 ## The problem
 
@@ -35,7 +49,7 @@ These are screens from the app, using our own rules without AI. That is why it s
 
 ### Every detail is tied to the client's words
 
-Click a point and a line leads to the exact phrase. Vague words are explained, not guessed.
+Click a point and a line leads to the exact phrase. Vague words are explained, not guessed. A next step box says what to do now.
 
 ![The client's message on the left, and confirmed and unclear points on the right](docs/images/review.png)
 
@@ -88,6 +102,8 @@ Four checks decide the label, and the same input always gives the same result:
 3. **Is the wording definite?** "Modern", "maybe" and two different budgets are not.
 4. **Is anything left out?** Decisions that nobody mentioned are Missing.
 
+If the client says customers pay online, the question "pay online, or send an order?" is settled and not asked again. "Cash only", a refusal or a "maybe" does not settle it that way.
+
 If Gemini fails, the app retries once and then carries on with our own rules. It says so on the screen.
 
 More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
@@ -96,7 +112,7 @@ More detail: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 
 | Tab | What it does |
 | --- | --- |
-| **Review** | Points next to the client's words, with filters, search and conflicts |
+| **Review** | A next step guide, and points next to the client's words, with filters, search and conflicts |
 | **Brief** | 16 editable sections. Our own ideas stay under Assumptions. Copy, PDF or JSON |
 | **Questions** | Critical, Important and Optional questions, messages and replies |
 | **Scope** | ScopeGuard: approved versions, changes and a report. The simulator tries a change on a copy first |
@@ -217,11 +233,29 @@ Open http://localhost:3000, choose the **Bakery** example and press **Check this
 
 **To switch on Gemini:** get a key at https://aistudio.google.com/apikey, copy `.env.example` to `.env.local`, and put the key after `GEMINI_API_KEY=`. Then start the app again. Git ignores `.env.local`. Never commit a key.
 
+## Deploy it
+
+The live app runs on [Railway](https://railway.com) with a storage volume, so review links and team boards survive a new deployment.
+
+1. Create a service from this code. It builds with `npm run build` and starts with `npm start`.
+2. Add a volume, for example at `/data`.
+3. Set these variables:
+
+| Variable | Example | Why |
+|---|---|---|
+| `GEMINI_API_KEY` | your key | Turns on the AI reader. Optional |
+| `GEMINI_MODEL` | a current Gemini model | Optional. The default is in `.env.example` |
+| `REVIEW_DIR` | `/data/reviews` | Keeps review links |
+| `TEAM_DIR` | `/data/teams` | Keeps team boards |
+| `METRICS_DIR` | `/data/metrics` | Keeps the Insights numbers |
+
+With the Railway CLI, `railway up` deploys the folder you are in. Run one copy of the app only.
+
 ## Tests
 
 ```bash
 npm run typecheck
-npm test                          # 747 tests of the rules, routes, teams, privacy and benchmark
+npm test                          # 752 tests of the rules, routes, teams, privacy and benchmark
 npx playwright install chromium   # the first time only
 npm run e2e                       # 144 browser tests, including keyboard, tablet and accessibility
 ```
@@ -270,13 +304,27 @@ To understand the idea, start with [`lib/engine/evidence.ts`](lib/engine/evidenc
 - On Gemini's free plan, Google may use the text to improve its products. Don't paste private details.
 
 
+## Roadmap
+
+Three improvements are planned for Round 3. None of them is built yet.
+
+| Improvement | Why | Done when |
+|---|---|---|
+| **Meaning and contradiction checker**: a second Gemini pass that tests whether each quote supports its point, and finds clashes. The user decides | A real quote can still be read wrongly, and only 6 of 14 contradictions are found | On 30 new cases, fewer wrong confirmations than the rules alone, with both scores published |
+| **Screenshots and voice notes as evidence**: turned into text that the user checks | Clients send chat screenshots and Hindi or Kannada voice notes | On the live link, a screenshot or short voice note becomes checked text, and each point links to it |
+| **Accounts and a real database**: sign-in, access control and sync | A project lives in one browser | Sign in on a laptop, open the project on a phone, and another account cannot read it |
+
+Round 3 also tests bad input, empty screens and repeated tries. After that: interviews with people who take client work, and a measure of the time from paste to copied questions.
+
 ## How AI was used
 
 Much of the code and documentation was written with AI coding assistants, including Claude. While it runs, the app can use Google Gemini to read messages, only if the user allows it.
 
 ## Team Shaurya
 
-- **Anushka Acharya**, team leader, [@Anu5156](https://github.com/Anu5156)
-- **V Rohith**, [@RockyRohith12](https://github.com/RockyRohith12)
+| Person | Work area |
+|---|---|
+| **Anushka Acharya**, team leader, [@Anu5156](https://github.com/Anu5156) | Core engine: request reading and proof checks, brief, questions, contradictions, ScopeGuard, ProofGraph, delivery checklists, risks, readiness score, simulator |
+| **V Rohith**, [@RockyRohith12](https://github.com/RockyRohith12) | Product, sharing and quality: project types, message writer, dashboard, decisions and history, exports, client review link, teams, languages, privacy, AI checks, benchmark, interface, deployment |
 
 
